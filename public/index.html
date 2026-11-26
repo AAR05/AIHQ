@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>AI Command Centre</title>
+    <link rel="stylesheet" href="/styles.css" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%237c8cff'/%3E%3Cpath d='M8 16h16M16 8v16' stroke='%230b0d12' stroke-width='3.2' stroke-linecap='round'/%3E%3C/svg%3E"
+    />
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="brand">
+        <span class="logo" aria-hidden="true"></span>
+        <span class="brand-text">
+          <strong>Command Centre</strong>
+          <small>one prompt · every agent</small>
+        </span>
+      </div>
+
+      <div class="statusline" id="statusline"></div>
+
+      <div class="top-actions">
+        <button class="btn ghost" id="btn-rescan" title="Look for local runtimes and CLIs again">
+          <span class="spin">↻</span> Rescan
+        </button>
+        <button class="btn primary" id="btn-connect">Connect agents</button>
+      </div>
+    </header>
+
+    <div class="shell">
+      <aside class="rail">
+        <div class="rail-head">
+          <h2>Agents</h2>
+          <span class="pill" id="rail-count">0</span>
+        </div>
+        <div class="rail-list" id="rail-list"></div>
+        <div class="rail-hint">Click = one agent · Ctrl-click = add another</div>
+        <div class="rail-foot">
+          <button class="btn ghost tiny" id="btn-select-ready">Select ready</button>
+          <button class="btn ghost tiny" id="btn-clear">Clear</button>
+        </div>
+        <button class="btn new-session" id="btn-new">+ New session</button>
+      </aside>
+
+      <main class="board" id="board">
+        <div class="empty" id="empty" hidden>
+          <div class="empty-art" aria-hidden="true">
+            <span></span><span></span><span></span><span></span>
+          </div>
+          <h1>One prompt. Every agent.</h1>
+          <p>
+            Pick agents on the left, type once, and watch Codex, Claude Code, LM Studio and any
+            OpenAI-compatible model answer side by side — no tabs, no per-tool setup.
+          </p>
+          <div class="empty-steps">
+            <div><b>1</b> Get an agent connected</div>
+            <div><b>2</b> Select who should answer</div>
+            <div><b>3</b> Send one prompt</div>
+          </div>
+          <button class="btn primary" id="empty-connect">Connect agents</button>
+        </div>
+        <div class="panes" id="panes"></div>
+      </main>
+    </div>
+
+    <div class="composer">
+      <div class="composer-inner">
+        <textarea
+          id="prompt"
+          rows="1"
+          placeholder="Ask every selected agent at once…"
+          spellcheck="false"
+          autocomplete="off"
+        ></textarea>
+        <div class="composer-bar">
+          <div class="targets" id="target-chips"></div>
+          <div class="composer-actions">
+            <span class="hint">Ctrl ↵ send</span>
+            <button class="btn ghost danger" id="btn-stop-all" hidden>Stop all</button>
+            <button class="btn send" id="btn-send" disabled>
+              Send <span class="send-count" id="send-count">0</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <dialog class="modal" id="connect-modal">
+      <div class="modal-card">
+        <header class="modal-head">
+          <div>
+            <h2>Connect agents</h2>
+            <p class="muted">
+              Local runtimes and CLI agents need no key. Cloud platforms are connected once, here.
+            </p>
+          </div>
+          <button class="icon-btn" id="modal-close" aria-label="Close">✕</button>
+        </header>
+        <div class="modal-body" id="connect-body"></div>
+      </div>
+    </dialog>
+
+    <div class="toasts" id="toasts"></div>
+    <script type="module" src="/app.js"></script>
+  </body>
+</html>
