@@ -1,109 +1,181 @@
 # AI Command Centre
 
-One prompt, every agent. A desktop command centre that sends a single prompt to
-several AI agents at once and shows every answer side by side — no tab switching,
-no per-tool setup.
+**One prompt, every agent.** Ask Codex, Claude Code, LM Studio and any cloud model
+the same question at the same time, and read every answer side by side — no tab
+switching, no per-tool setup, no API keys for the tools you already have installed.
 
-![icon](build/icon.png)
+<img src="build/icon.png" width="96" alt="AI Command Centre icon">
 
-## Running it
+---
 
-| Command | What it does |
-| --- | --- |
-| `npm run desktop` | Opens the desktop window (starts its own local server) |
-| `npm start` | Browser only — open http://127.0.0.1:7717 |
-| `npm run dist` | Builds (and signs) the Windows installer and a portable `.exe` into `release/` |
-| `npm run cert:new` | Creates/refreshes the local code-signing certificate |
-| `npm run stress` | Fault-injection suite against a running instance |
-| `node scripts/make-icon.mjs` | Regenerates `build/icon.ico` + `build/icon.png` |
+## Download and install (Windows 10/11, 64-bit)
 
-The packaged app is in `release/`:
+Grab the latest build from the **[Releases page »](../../releases/latest)**
 
-- `AI-Command-Centre-Setup-1.0.0.exe` — installer with Start Menu and desktop shortcuts
-- `AI-Command-Centre-1.0.0-portable.exe` — single file, no installation
-- `win-unpacked/AI Command Centre.exe` — the raw unpacked app
+| File | What it is | Use it if… |
+| --- | --- | --- |
+| `AI-Command-Centre-Setup-<version>.exe` | Installer (~120 MB). Adds Start Menu + desktop shortcuts and **auto-updates itself**. | Normal choice. |
+| `AI-Command-Centre-<version>-portable.exe` | Single file (~110 MB), nothing installed. | You want to try it or keep it on a USB stick. |
 
-## How agents connect (no key juggling)
+1. Open the Releases page and click the `.exe` you want.
+2. Run it. If Windows shows **"Windows protected your PC"**, choose **More info → Run anyway**
+   (the builds are signed with a self-signed certificate — see [Code signing](#code-signing)).
+3. The installer needs no administrator rights and installs per-user to
+   `%LOCALAPPDATA%\Programs\AI Command Centre`.
+4. Launch **AI Command Centre** from the Start Menu or desktop shortcut.
 
-- **Agent CLIs** — Claude Code, Codex, Gemini CLI, OpenCode, Cursor Agent, Aider,
-  Qwen Code — are detected on PATH (plus common install folders) and reuse the
-  login the tool already has. Nothing to paste.
-- **Local runtimes** — LM Studio, Ollama, Jan, llama.cpp, LocalAI, vLLM,
-  GPT4All, Text Gen WebUI — are probed on their usual ports. No key at all.
-- **Cloud platforms** — OpenRouter (one key, many vendors), OpenAI, Anthropic,
-  Gemini, Groq, DeepSeek, Mistral, Together, xAI, Cerebras, Fireworks,
-  Perplexity, Freebuff — plus any OpenAI-compatible endpoint. Keys already in
-  your environment or a `.env` file are picked up automatically.
+Nothing to configure on first run: the app starts a local server, scans your machine
+for AI tools that are already logged in, and lists them.
 
-Selection: a plain click focuses one agent; Ctrl/⌘-click adds another so they
-answer together.
+### Uninstall
 
-## Data and secrets
+Windows **Settings → Apps → AI Command Centre → Uninstall**, or the uninstaller in
+`%LOCALAPPDATA%\Programs\AI Command Centre`. Your history and keys live outside the
+install folder and survive uninstalling.
 
-Everything stays on this machine. The app writes to:
+---
+
+## Using it
+
+1. **Pick agents.** Click a card to focus one agent. `Ctrl`-click (or `⌘`-click) to add
+   more, so one prompt goes to all of them at once.
+2. **Ask once.** Type a prompt and press Enter. Answers stream into their own panes,
+   side by side.
+3. **Stop** halts the running replies. **Connect agents** opens the platform list if
+   something you want is missing.
+
+### How agents connect (no key juggling)
+
+- **Agent CLIs — zero setup.** Claude Code, Codex, Gemini CLI, OpenCode, Cursor Agent,
+  Aider and Qwen Code are found on `PATH` (plus common install folders) and reuse the
+  login those tools already have. Nothing to paste.
+- **Local runtimes — zero setup.** LM Studio, Ollama, Jan, llama.cpp, LocalAI, vLLM,
+  GPT4All and Text Generation WebUI are probed on their usual ports. Runs on your
+  hardware, no key and no cost.
+- **Cloud platforms — one key covers many models.** OpenRouter, OpenAI, Anthropic,
+  Gemini, Groq, DeepSeek, Mistral, Together, xAI, Cerebras, Fireworks, Perplexity and
+  Freebuff, plus *any* OpenAI-compatible endpoint. Keys already in your environment or
+  in a `.env` file are picked up automatically; otherwise paste a key once under
+  **Connect agents** and it is stored locally.
+
+### Where your data lives
+
+Everything stays on your machine:
 
 ```
 %APPDATA%\AI Command Centre\data\state.json
 ```
 
-That file holds integrations (including any API keys you entered) and session
-transcripts. It is created with owner-only permissions and is ignored by git.
-The server binds to `127.0.0.1` only and rejects cross-origin writes.
+That file holds your integrations (including any keys you typed) and session
+transcripts. **File → Open data folder** opens it. The local server binds to
+`127.0.0.1` only and rejects cross-origin writes.
 
-## Code signing
-
-`npm run dist` signs both `AI Command Centre.exe` and the installer, so Windows
-shows a publisher name instead of an unknown one. The certificate is
-`build/signing/selfsigned.pfx` (gitignored, password in `password.txt` next to
-it); `npm run cert:new` recreates it.
-
-A self-signed certificate cannot win SmartScreen reputation, so the blue
-"Windows protected your PC" panel can still appear until the app is widely
-downloaded. To remove it for good, sign with a CA-issued OV/EV certificate: set
-`CSC_LINK` (path or base64 of the `.pfx`) and `CSC_KEY_PASSWORD`, or add them as
-GitHub secrets for the release workflow. No code change is needed — the build
-prefers those variables over the local certificate.
+---
 
 ## Automatic updates
 
-Installed builds (`AI-Command-Centre-Setup-*.exe`) update themselves from this
-repository's GitHub releases:
+The **installed** build updates itself from this repository's GitHub releases:
 
-- a check 8 seconds after launch, then every 6 hours, plus **Help → Check for updates…**
-- the new version downloads in the background
-- a dialog offers **Restart and install**; sessions, history and keys are kept
+- checks 8 seconds after launch, then every 6 hours, plus **Help → Check for updates…**
+- downloads the new version in the background
+- asks before restarting; sessions, history and keys are kept
 
-To publish a version: bump `version` in `package.json`, then push a tag
-`v1.1.0`. `.github/workflows/release.yml` runs the stress suite, builds, signs
-(if the signing secrets exist) and publishes the installer, the portable exe and
-`latest.yml` to a GitHub release — which is what the updater reads.
+The **portable** `.exe` cannot replace itself while running, so it never self-updates —
+download the new file from the Releases page.
 
-The portable `.exe` cannot replace itself, so it never auto-updates; download
-the new one from the releases page.
+---
+
+## Build from source
+
+Requires **Node.js 20.11+** and npm.
+
+```bash
+git clone https://github.com/AAR05/AIHQ.git
+cd AIHQ
+npm ci
+npm run desktop        # opens the desktop window (starts its own local server)
+```
+
+Other commands:
+
+| Command | What it does |
+| --- | --- |
+| `npm start` | Browser only — open http://127.0.0.1:7717 |
+| `npm run dev` | Same, restarting on file changes |
+| `npm run dist` | Builds (and signs) the installer + portable `.exe` into `release/` |
+| `npm run stress` | Fault-injection suite against a running instance |
+| `npm run cert:new` | Creates/refreshes the local code-signing certificate |
+| `node scripts/make-icon.mjs` | Regenerates `build/icon.ico` + `build/icon.png` |
+
+`npm run dist` writes into `release/` (gitignored):
+
+- `AI-Command-Centre-Setup-<version>.exe` — NSIS installer
+- `AI-Command-Centre-<version>-portable.exe` — single-file build
+- `latest.yml` — the update feed the installed app reads
+- `win-unpacked/AI Command Centre.exe` — raw unpacked app
+
+---
+
+## Publishing a release
+
+`.github/workflows/release.yml` builds, tests and publishes on a tag:
+
+```bash
+# bump "version" in package.json first, e.g. 1.0.0 → 1.1.0
+git commit -am "Release 1.1.0"
+git tag v1.1.0
+git push origin main --tags
+```
+
+The workflow runs the stress suite, builds with `electron-builder --publish always`
+and uploads the installer, the portable exe and `latest.yml` to a GitHub release.
+Installed apps pick that version up on their next check. Add `CSC_LINK` and
+`CSC_KEY_PASSWORD` as repository secrets to sign the CI build; otherwise it is unsigned.
+
+## Code signing
+
+`npm run dist` signs `AI Command Centre.exe` and the installer with
+`build/signing/selfsigned.pfx` (gitignored, password in `password.txt` beside it;
+`npm run cert:new` recreates it). Windows then shows the publisher `AIHQ` instead of
+an unknown one, but a self-signed certificate cannot build SmartScreen reputation, so
+the "Windows protected your PC" panel can still appear.
+
+To remove that warning for good, sign with a CA-issued OV/EV code-signing certificate:
+set `CSC_LINK` (path or base64 of the `.pfx`) and `CSC_KEY_PASSWORD`. The build prefers
+them over the local certificate — no code change needed.
+
+---
 
 ## Hosted build (Vercel)
 
-The same repository also deploys as a web app. `public/` is served statically and
-`api/index.js` runs the hosted runtime (`server/cloud.js`) — stateless, no
-filesystem, no child processes:
+The same repository deploys as a web app: `public/` is served statically and
+`api/index.js` runs the hosted runtime (`server/cloud.js`), which is stateless — no
+filesystem access, no child processes.
 
 | Works hosted | Desktop only |
 | --- | --- |
-| Every cloud platform (OpenRouter, OpenAI, Anthropic, Gemini, Groq, DeepSeek, and the rest) | Agent CLIs (Claude Code, Codex, …) |
+| Every cloud platform (OpenRouter, OpenAI, Anthropic, Gemini, Groq, DeepSeek, …) | Agent CLIs (Claude Code, Codex, …) |
 | One key for many models; keys from Vercel env vars or pasted in the browser | Local runtimes (LM Studio, Ollama, …) |
 | Side-by-side answers, streamed live | Session history on disk |
 
-Deploy: **vercel.com/new → import `AAR05/AIHQ` → Deploy**. `vercel.json` already
-sets the output directory, the `/api/*` rewrite and a 300 s function limit.
+Deploy: **vercel.com/new → import `AAR05/AIHQ` → Deploy**. `vercel.json` already sets
+the output directory, the `/api/*` rewrite and a 300 s function limit.
 
-Keys for a hosted deployment go in **Vercel → Settings → Environment Variables**
-(`OPENROUTER_API_KEY`, `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, …). Any visitor can
-also paste a key under **Connect agents**; it is kept in that browser's
-`localStorage` and sent only with that visitor's own requests.
+Hosted keys go in **Vercel → Settings → Environment Variables** (`OPENROUTER_API_KEY`,
+`OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, …). A visitor can also paste a key under
+**Connect agents**; it stays in that browser's `localStorage` and is sent only with
+that visitor's own requests.
 
-## Limits
+---
 
-- Windows x64 only; the builds are not notarised for macOS.
-- The app is local by design: it drives CLIs, local runtimes and APIs from this
+## Limits and troubleshooting
+
+- **Windows x64 only.** The builds are not notarised for macOS.
+- **SmartScreen warning** — expected for a self-signed build; see [Code signing](#code-signing).
+- **An agent shows as offline** — the CLI must be installed and logged in (`claude`,
+  `codex`, … from a terminal), or the local runtime must be running and serving its API.
+- **The app is local by design** — it drives CLIs, local runtimes and APIs from your
   machine. The hosted build keeps only the cloud half.
-- A hosted send is one request, so **Stop** ends the whole stream for that send.
+- **Hosted Stop** ends the whole stream for that send, because a hosted send is one request.
+- **License:** this repository is currently `UNLICENSED` (all rights reserved). Add a
+  license file before accepting outside contributions.
