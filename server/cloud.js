@@ -29,7 +29,12 @@ function presetForId(id) {
 }
 
 function keyFor(preset, supplied) {
-  const fromBrowser = supplied && typeof supplied === 'object' ? supplied[integrationId(preset.key)] : '';
+  // The browser stores keys by preset key; accept the integration id too so
+  // either shape works.
+  const fromBrowser =
+    supplied && typeof supplied === 'object'
+      ? supplied[preset.key] || supplied[integrationId(preset.key)]
+      : '';
   return String(fromBrowser || process.env[preset.env] || '').trim();
 }
 
@@ -100,7 +105,11 @@ function summarise(preset, supplied) {
 }
 
 export function stateBody({ supplied } = {}) {
-  const integrations = CLOUD_PRESETS.map((preset) => summarise(preset, supplied));
+  // Only platforms that have a key are "connected"; the catalog below offers
+  // the rest, exactly like the desktop rail only lists detected agents.
+  const integrations = CLOUD_PRESETS.map((preset) => summarise(preset, supplied)).filter(
+    (integration) => integration.hasKey,
+  );
   return {
     mode: 'cloud',
     integrations,
