@@ -22,6 +22,8 @@ const activeRuns = new Map();
 
 const SEEN_KEY = 'cc.selection.v1';
 const KEYS_KEY = 'cc.keys.v1';
+const THEME_KEY = 'cc.theme.v1';
+const RAIL_KEY = 'cc.rail.v1';
 let sawHello = false;
 
 /* ------------------------------------------------------------------ */
@@ -1405,7 +1407,74 @@ function applySession(session) {
   }
 }
 
+/* ------------------------------------------------------------------ */
+/* theme + layout preferences                                          */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Light/dark. The first choice follows the OS, after that the user's pick
+ * wins — a fixed theme is easier on the eyes than one that flips at dusk.
+ */
+function applyTheme(theme, { persist = true } = {}) {
+  const resolved = theme === 'light' ? 'light' : 'dark';
+  document.documentElement.dataset.theme = resolved;
+  if (persist) {
+    try {
+      localStorage.setItem(THEME_KEY, resolved);
+    } catch {
+      /* private mode / storage disabled */
+    }
+  }
+
+  const other = resolved === 'light' ? 'dark' : 'light';
+  const button = $('#btn-theme');
+  if (button) {
+    button.title = `Switch to ${other} theme`;
+    button.setAttribute('aria-label', `Switch to ${other} theme`);
+  }
+  const glyph = $('#theme-glyph');
+  if (glyph) glyph.textContent = resolved === 'light' ? '☾' : '☀';
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.content = resolved === 'light' ? '#f4f1e9' : '#12151a';
+}
+
+function preferredTheme() {
+  try {
+    const saved = localStorage.getItem(THEME_KEY);
+    if (saved === 'light' || saved === 'dark') return saved;
+  } catch {
+    /* private mode / storage disabled */
+  }
+  return window.matchMedia?.('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+}
+
+/** Collapses the agent rail to give the answer panes the full width. */
+function setRailCollapsed(collapsed, { persist = true } = {}) {
+  document.documentElement.classList.toggle('rail-collapsed', collapsed);
+  if (persist) {
+    try {
+      localStorage.setItem(RAIL_KEY, collapsed ? 'collapsed' : 'open');
+    } catch {
+      /* private mode / storage disabled */
+    }
+  }
+  const button = $('#btn-rail');
+  if (button) {
+    const label = collapsed ? 'Show agent list' : 'Hide agent list';
+    button.title = label;
+    button.setAttribute('aria-label', label);
+    button.setAttribute('aria-expanded', String(!collapsed));
+  }
+}
+
 async function boot() {
+  // The inline <head> script already set these before paint; this only syncs
+  // the button labels and the meta colour to whatever it decided.
+  applyTheme(preferredTheme(), { persist: false });
+  setRailCollapsed(document.documentElement.classList.contains('rail-collapsed'), {
+    persist: false,
+  });
+
   const data = await loadState({ keepSelection: false }).catch((error) => {
     toast(error.message, 'err');
     return null;
@@ -1472,6 +1541,10 @@ async function boot() {
   };
   $('#btn-connect').onclick = openConnect;
   $('#empty-connect').onclick = openConnect;
+  $('#btn-theme').onclick = () =>
+    applyTheme(document.documentElement.dataset.theme === 'light' ? 'dark' : 'light');
+  $('#btn-rail').onclick = () =>
+    setRailCollapsed(!document.documentElement.classList.contains('rail-collapsed'));
   $('#modal-close').onclick = () => $('#connect-modal').close();
   $('#connect-modal').addEventListener('click', (event) => {
     if (event.target === $('#connect-modal')) $('#connect-modal').close();

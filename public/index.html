@@ -4,6 +4,8 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>AI Command Centre</title>
+    <meta name="theme-color" content="#12151a" />
+    <script src="/theme.js"></script>
     <link rel="stylesheet" href="/styles.css" />
     <link
       rel="icon"
@@ -12,6 +14,16 @@
   </head>
   <body>
     <header class="topbar">
+      <button
+        class="icon-btn rail-toggle"
+        id="btn-rail"
+        aria-label="Hide agent list"
+        aria-expanded="true"
+        title="Hide agent list"
+      >
+        <span class="chev" aria-hidden="true">‹</span>
+      </button>
+
       <div class="brand">
         <span class="logo" aria-hidden="true"></span>
         <span class="brand-text">
@@ -23,6 +35,14 @@
       <div class="statusline" id="statusline"></div>
 
       <div class="top-actions">
+        <button
+          class="icon-btn theme-toggle"
+          id="btn-theme"
+          aria-label="Switch to light theme"
+          title="Switch to light theme"
+        >
+          <span id="theme-glyph" aria-hidden="true">☀</span>
+        </button>
         <button class="btn ghost" id="btn-rescan" title="Look for local runtimes and CLIs again">
           <span class="spin">↻</span> Rescan
         </button>
