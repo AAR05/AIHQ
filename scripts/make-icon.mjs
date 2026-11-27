@@ -148,4 +148,15 @@ fs.writeFileSync(path.join(OUT_DIR, 'icon.ico'), toIco(images));
 // The big one is the source electron-builder turns into .icns/.png for macOS
 // and Linux; 2×2 samples are plenty at this size.
 fs.writeFileSync(path.join(OUT_DIR, 'icon.png'), toPng(PNG_SIZE, render(PNG_SIZE, 2)));
-console.log(`icon.ico (${SIZES.length} sizes) + icon.png (${PNG_SIZE}px) written to build/`);
+
+// Home-screen icons for the iPhone/iPad companion, served straight from public/.
+const ICON_DIR = path.join(ROOT, 'public', 'icons');
+fs.mkdirSync(ICON_DIR, { recursive: true });
+const TOUCH_SIZES = [180, 192, 512];
+for (const size of TOUCH_SIZES) {
+  fs.writeFileSync(path.join(ICON_DIR, `icon-${size}.png`), toPng(size, render(size, 3)));
+}
+
+console.log(
+  `icon.ico (${SIZES.length} sizes) + icon.png (${PNG_SIZE}px) + home-screen icons (${TOUCH_SIZES.join(', ')}) written`,
+);

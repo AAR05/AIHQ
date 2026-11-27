@@ -14,6 +14,10 @@ Same app everywhere: Windows, macOS and Linux all get the window, the small loca
 server and zero-config agent detection. Grab the latest build from the
 **[Releases page »](../../releases/latest)**.
 
+An iPhone or iPad needs no install at all: it pairs with the computer you already
+run and drives the same board from Safari — see
+[Use it from your iPhone or iPad](#use-it-from-your-iphone-or-ipad).
+
 | Platform | File | What it is |
 | --- | --- | --- |
 | **Windows 10/11** (x64) | `AI-Command-Centre-Setup-<version>.exe` | Installer, per-user, **auto-updates**. Normal choice. |
@@ -22,6 +26,7 @@ server and zero-config agent detection. Grab the latest build from the
 | | `AI-Command-Centre-<version>-<arch>-mac.zip` | What the auto-updater downloads — install from the `.dmg`. |
 | **Linux** (x64) | `AI-Command-Centre-<version>.AppImage` | `chmod +x` and run, **auto-updates**. |
 | | `AI-Command-Centre-<version>.deb` | Debian/Ubuntu package; install the new file to upgrade. |
+| **iPhone / iPad** | nothing to download | Companion for the app above: open the address it shows in Safari, pair with a six-digit code. |
 
 ### Windows
 
@@ -89,6 +94,39 @@ yours to rearrange:
 Order, sizes, theme and the collapsed rail are remembered on this machine, so the
 board comes back the way you left it.
 
+### Use it from your iPhone or iPad
+
+The phone does not run the agents — your computer does. The iPhone or iPad becomes a
+second screen for the same board: pick agents, send one prompt, watch every answer
+stream in, stop a run.
+
+1. Keep **AI Command Centre** open and put both devices on the same Wi-Fi.
+2. On the computer click the **phone button** in the top bar (or **File → Use on
+   iPhone or iPad…**). The panel shows an address such as `http://192.168.1.23:8788`
+   and a six-digit code.
+3. Open that address in **Safari** on the phone, type the code, tap **Pair**. The
+   device stays paired for 30 days.
+4. Optional: **Share → Add to Home Screen** for a full-screen, one-tap tile.
+
+| On the phone | What happens |
+| --- | --- |
+| Tap **‹** in the top bar | The agent list slides in over the board |
+| Tap an agent | Adds it to the send (a second tap removes it) — the list closes itself |
+| **Send** | The same prompt goes to every selected agent on the computer |
+
+Things worth knowing:
+
+- **Allow the firewall prompt** the first time (Windows Defender or macOS firewall).
+  Without it the phone cannot reach the computer at all.
+- The pairing code is readable only on the computer. A phone that is not paired gets
+  a pairing page and nothing else; guesses are throttled to ten a minute.
+- **Rotate code** in the same panel signs out every paired phone. The code and its
+  secret live in `data/lan.json` — delete that file with the app closed to reset
+  pairing completely.
+- The computer must stay awake with the app running.
+- Switch the companion off with `CC_LAN=0`, or move it to another port with
+  `CC_LAN_PORT=9000`.
+
 ### How agents connect (no key juggling)
 
 - **Agent CLIs — zero setup.** Claude Code, Codex, Gemini CLI, OpenCode, Cursor Agent,
@@ -120,6 +158,10 @@ Everything stays on your machine:
 That file holds your integrations (including any keys you typed) and session
 transcripts. **File → Open data folder** opens it. The local server binds to
 `127.0.0.1` only and rejects cross-origin writes.
+
+The same folder holds `lan.json`, which contains the paired-device secret and the
+current pairing code. The phone companion listens on the local network but answers
+only devices that have paired, and the server itself stays on `127.0.0.1`.
 
 ---
 
@@ -161,7 +203,7 @@ Other commands:
 | `npm run dist:linux` | Builds the `.AppImage` + `.deb` (run this on Linux) |
 | `npm run stress` | Fault-injection suite against a running instance |
 | `npm run cert:new` | Creates/refreshes the local code-signing certificate |
-| `node scripts/make-icon.mjs` | Regenerates `build/icon.ico` + `build/icon.png` |
+| `node scripts/make-icon.mjs` | Regenerates `build/icon.ico` + `build/icon.png` and the home-screen icons |
 
 `npm run desktop` and `npm start` work identically on all three platforms. The
 packaging commands are platform-bound — Windows installers are signed with the
@@ -287,6 +329,8 @@ that visitor's own requests.
   `codex`, … from a terminal), or the local runtime must be running and serving its API.
 - **The app is local by design** — it drives CLIs, local runtimes and APIs from your
   machine. The hosted build keeps only the cloud half.
+- **The phone is a remote, not a copy of the app** — it needs the desktop build running
+  on the same network; iOS cannot execute the CLIs or local runtimes itself.
 - **Hosted Stop** ends the whole stream for that send, because a hosted send is one request.
 - **License:** this repository is currently `UNLICENSED` (all rights reserved). Add a
   license file before accepting outside contributions.

@@ -32,6 +32,8 @@ import {
   commandExists,
 } from './discovery.js';
 
+import { createLan } from './lan.js';
+
 const ROOT = path.resolve(import.meta.dirname, '..');
 const PUBLIC_DIR = path.join(ROOT, 'public');
 const HOST = '127.0.0.1';
@@ -44,6 +46,13 @@ const IDLE_TIMEOUT_MS = Number(process.env.IDLE_TIMEOUT_MS) || 2 * 60 * 1000;
 const DATA_DIR = process.env.CC_DATA_DIR ? path.resolve(process.env.CC_DATA_DIR) : path.join(ROOT, 'data');
 const store = createStore(ROOT, DATA_DIR);
 const sessions = createSessions(store);
+
+/** iPhone / iPad companion — a paired listener on the local network. */
+const LAN_PORT = Number(process.env.CC_LAN_PORT) || 8788;
+const lan =
+  process.env.CC_LAN === '0'
+    ? null
+    : createLan({ dataDir: store.dataDir, port: LAN_PORT, onRequest: lanRequest });
 
 /** integrationId -> { online, checkedAt, error, models } */
 const status = new Map();
@@ -114,6 +123,15 @@ function broadcast(type, payload = {}) {
     } catch {
       subscribers.delete(res);
     }
+  }
+}
+
+/** True when an Origin header names the same host the request was sent to. */
+function sameOrigin(origin, host) {
+  try {
+    return new URL(origin).host.toLowerCase() === host;
+  } catch {
+    return false;
   }
 }
 
@@ -428,20 +446,28 @@ function trimSession(session) {
 /* routes                                                              */
 /* ------------------------------------------------------------------ */
 
-async function handle(req, res, url) {
+async function handle(req, res, url, ctx = {}) {
   const method = req.method || 'GET';
   const pathname = url.pathname;
+  const isLan = Boolean(ctx.lan);
 
   const host = String(req.headers.host || '').toLowerCase();
-  if (host && !/^(127\.0\.0\.1|localhost|\[::1\])(:\d+)?$/.test(host)) {
+  if (!host) {
+    req.resume();
+    return fail(res, 403, 'Missing host header', { close: true });
+  }
+  // The loopback listener answers only to this machine's own names; the phone
+  // reaches the LAN listener by IP, so that one accepts whatever address it used.
+  if (!isLan && !/^(127\.0\.0\.1|localhost|\[::1\])(:\d+)?$/.test(host)) {
     req.resume();
     return fail(res, 403, 'Invalid host header', { close: true });
   }
 
   if (method === 'POST' || method === 'PATCH' || method === 'DELETE') {
     const origin = req.headers.origin;
-    const allowed =
-      !origin || /^https?:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(origin);
+    const allowed = isLan
+      ? !origin || sameOrigin(origin, host)
+      : !origin || /^https?:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(origin);
     if (!allowed) {
       req.resume();
       return fail(res, 403, 'Cross-origin requests are not allowed', { close: true });
@@ -477,6 +503,24 @@ async function handle(req, res, url) {
 
   if (pathname === '/api/health') return json(res, 200, { ok: true, port: PORT });
 
+  /* --- phone companion: code is readable from this machine only --- */
+  if (pathname === '/api/lan') {
+    if (isLan) return fail(res, 404, 'Not found');
+    if (method !== 'GET') return fail(res, 405, 'Use GET');
+    return json(
+      res,
+      200,
+      lan ? lan.info() : { enabled: false, listening: false, port: 0, urls: [], code: '', display: '' },
+    );
+  }
+
+  if (pathname === '/api/lan/rotate') {
+    if (isLan) return fail(res, 404, 'Not found');
+    if (method !== 'POST') return fail(res, 405, 'Use POST');
+    if (!lan) return fail(res, 409, 'The phone companion is turned off');
+    return json(res, 200, lan.rotate());
+  }
+
   if (pathname === '/api/state' && method === 'GET') {
     const envKeys = detectEnvKeys(ROOT);
     const integrations = store.listIntegrations().map((i) => ({
@@ -511,6 +555,11 @@ async function handle(req, res, url) {
         })),
         customCli: CUSTOM_CLI_TEMPLATE,
       },
+      lan: isLan
+        ? { loopback: false }
+        : lan
+          ? { loopback: true, port: lan.port, urls: lan.urls() }
+          : null,
       platform: process.platform,
     });
   }
@@ -838,7 +887,17 @@ const MIME = {
   '.ico': 'image/x-icon',
   '.json': 'application/json; charset=utf-8',
   '.woff2': 'font/woff2',
+  '.webmanifest': 'application/manifest+json; charset=utf-8',
 };
+
+/**
+ * Requests that arrive over Wi-Fi from a paired phone: exactly the same routes,
+ * flagged so that state never discloses the pairing code.
+ */
+async function lanRequest(req, res, url) {
+  if (url.pathname.startsWith('/api/')) return handle(req, res, url, { lan: true });
+  return serveStatic(req, res, url);
+}
 
 async function serveStatic(req, res, url) {
   let pathname = decodeURIComponent(url.pathname);
@@ -929,6 +988,20 @@ server.listen(PORT, HOST, async () => {
   );
   console.log(`  Data: ${store.dataDir}\n`);
 
+  if (lan) {
+    lan
+      .start()
+      .then(() => {
+        const urls = lan.urls();
+        console.log(`  iPhone / iPad → ${urls[0] || `http://<this-computer>:${lan.port}`}`);
+        console.log(`  Pairing code: ${lan.display()}  (File → Use on iPhone or iPad…)\n`);
+      })
+      .catch((error) => {
+        const reason = error.code === 'EADDRINUSE' ? `port ${LAN_PORT} is already in use` : error.message;
+        console.warn(`  Phone companion off: ${reason}\n`);
+      });
+  }
+
   // A window may already be open: tell it what was just discovered.
   broadcast('discovery', {
     discovery: { local: discovery.local, cli: discovery.cli, scannedAt: discovery.scannedAt },
@@ -954,6 +1027,7 @@ server.listen(PORT, HOST, async () => {
 for (const signal of ['SIGINT', 'SIGTERM']) {
   process.on(signal, () => {
     store.flush();
+    lan?.stop();
     for (const [, run] of runs) run.controller.abort('stop');
     server.close(() => process.exit(0));
     setTimeout(() => process.exit(0), 800).unref?.();

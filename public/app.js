@@ -11,6 +11,8 @@ const state = {
   ui: {},
   /** true when this page was served by the hosted build (no local agents) */
   cloud: false,
+  /** { loopback, port, urls } here, { loopback: false } on a paired phone */
+  lan: null,
 };
 
 /** integrationId -> pane view state */
@@ -122,6 +124,7 @@ async function loadState({ keepSelection = true } = {}) {
   state.catalog = data.catalog;
   state.discovery = data.discovery;
   state.ui = data.ui || {};
+  state.lan = data.lan || null;
   if (state.cloud) applyCloudKeys();
 
   const saved = readSavedSelection();
@@ -297,6 +300,9 @@ function renderRail() {
   }
 
   $('#rail-count').textContent = `${state.selected.size}/${state.integrations.length}`;
+  // Pairing details only make sense on the computer that is serving the app.
+  const phoneButton = $('#btn-phone');
+  if (phoneButton) phoneButton.hidden = state.cloud || !state.lan?.loopback;
   const ready = state.integrations.filter((i) => i.online).length;
   $('#statusline').innerHTML = '';
   const chip = (text, dotClass = '') => {
@@ -377,7 +383,9 @@ function agentRow(integration) {
   // A plain click focuses one agent; Ctrl/Cmd/Shift-click adds or removes just
   // that agent, which is the only way to run several at once.
   const toggle = (event) => {
-    const additive = Boolean(event?.ctrlKey || event?.metaKey || event?.shiftKey);
+    // A phone has no modifier keys, so a tap there adds or removes an agent
+  // rather than replacing the whole selection.
+  const additive = Boolean(event?.ctrlKey || event?.metaKey || event?.shiftKey) || isNarrow();
     const model = pickModel(integration, integration.defaultModel);
     if (additive) {
       if (state.selected.has(integration.id)) state.selected.delete(integration.id);
@@ -392,6 +400,8 @@ function agentRow(integration) {
     renderRail();
     renderPanes();
     renderComposer();
+    // On a phone the list is a drawer: getting out of the way is the point.
+    if (isNarrow()) setRailOpen(false);
   };
   row.onclick = (event) => toggle(event);
   row.onkeydown = (event) => {
@@ -571,7 +581,8 @@ function gridMetrics(pane, cols) {
 }
 
 function startPaneResize(event, integration) {
-  if (event.button !== 0) return;
+  // On a phone the board is a single column: there is nothing to resize.
+  if (event.button !== 0 || isNarrow()) return;
   const grid = $('#panes');
   const pane = paneEls.get(integration.id)?.root;
   if (!grid || !pane) return;
@@ -637,7 +648,8 @@ function nudgeSpan(event, integration) {
 
 /** Dragging anywhere on a pane header — grip included — swaps it with the tile you drop it on. */
 function startPaneDrag(event, integration) {
-  if (event.button !== 0) return;
+  // A finger drag would fight the page scroll, and a single column has no order to change.
+  if (event.button !== 0 || isNarrow()) return;
   // The whole header is the handle, but controls inside it keep their own clicks.
   if (event.target?.closest?.('button:not(.pane-grip), a, input, textarea, select, [role="button"]'))
     return;
@@ -1235,6 +1247,112 @@ function openConnect() {
   if (!dialog.open) dialog.showModal();
 }
 
+/* ------------------------------------------------------------------ */
+/* iPhone / iPad companion                                             */
+/* ------------------------------------------------------------------ */
+
+async function openPhone() {
+  const dialog = $('#phone-modal');
+  const body = $('#phone-body');
+  if (!dialog || !body) return;
+  if (!dialog.open) dialog.showModal();
+  body.textContent = 'Reading the pairing code…';
+  try {
+    renderPhone(await api('/api/lan'));
+  } catch (error) {
+    body.textContent = '';
+    const note = document.createElement('p');
+    note.className = 'muted';
+    note.textContent = `Could not read the pairing details: ${error.message}`;
+    body.append(note);
+  }
+}
+
+function renderPhone(info) {
+  const body = $('#phone-body');
+  body.textContent = '';
+
+  const lead = document.createElement('p');
+  lead.className = 'pair-lead';
+  lead.textContent = info.enabled
+    ? 'Open one of these addresses in Safari on your iPhone or iPad, then type the code below. Both devices must be on the same Wi-Fi.'
+    : 'The phone companion is off. Start Command Centre without CC_LAN=0 to turn it back on.';
+  body.append(lead);
+  if (!info.enabled) return;
+
+  const urls = document.createElement('div');
+  urls.className = 'pair-urls';
+  for (const address of info.urls || []) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'pair-url';
+    button.title = 'Copy this address';
+    button.innerHTML = `<span class="pair-url-text">${escapeHtml(address)}</span><span class="pair-copy">Copy</span>`;
+    button.onclick = async () => {
+      try {
+        await navigator.clipboard.writeText(address);
+        const tag = button.querySelector('.pair-copy');
+        if (!tag) return;
+        tag.textContent = 'Copied';
+        setTimeout(() => {
+          const again = button.querySelector('.pair-copy');
+          if (again) again.textContent = 'Copy';
+        }, 1600);
+      } catch {
+        toast('Copy failed — type the address by hand', 'err');
+      }
+    };
+    urls.append(button);
+  }
+  if (!urls.children.length) {
+    const note = document.createElement('p');
+    note.className = 'muted';
+    note.textContent = 'No network address found. Join a Wi-Fi network, then open this window again.';
+    urls.append(note);
+  }
+  body.append(urls);
+
+  const code = document.createElement('div');
+  code.className = 'pair-code';
+  code.textContent = info.display || '------';
+  body.append(code);
+
+  const steps = document.createElement('ol');
+  steps.className = 'pair-steps';
+  for (const text of [
+    'Type the six-digit code on the phone. It stays valid until you rotate it.',
+    'Tap Share → Add to Home Screen to keep Command Centre one tap away.',
+    'Allow the firewall prompt the first time — without it the phone cannot reach this computer.',
+  ]) {
+    const item = document.createElement('li');
+    item.textContent = text;
+    steps.append(item);
+  }
+  body.append(steps);
+
+  const row = document.createElement('div');
+  row.className = 'pair-actions';
+  const rotate = document.createElement('button');
+  rotate.type = 'button';
+  rotate.className = 'btn ghost';
+  rotate.textContent = 'Rotate code';
+  rotate.onclick = async () => {
+    rotate.disabled = true;
+    try {
+      renderPhone(await api('/api/lan/rotate', { method: 'POST' }));
+      toast('New code — every paired phone must pair again');
+    } catch (error) {
+      toast(error.message, 'err');
+      rotate.disabled = false;
+    }
+  };
+  const note = document.createElement('span');
+  note.className = 'muted';
+  note.textContent = 'Rotating signs out every paired phone.';
+  row.append(rotate, note);
+  body.append(row);
+}
+
 function sectionTitle(text) {
   const node = document.createElement('div');
   node.className = 'section-title';
@@ -1744,6 +1862,23 @@ function setRailCollapsed(collapsed, { persist = true } = {}) {
   }
 }
 
+/** Phones and narrow windows show the agent list as a drawer over the board. */
+const narrowQuery = window.matchMedia('(max-width: 820px)');
+
+function isNarrow() {
+  return narrowQuery.matches;
+}
+
+function setRailOpen(open) {
+  document.documentElement.classList.toggle('rail-open', open);
+  const button = $('#btn-rail');
+  if (!button) return;
+  const label = open ? 'Hide agent list' : 'Show agent list';
+  button.title = label;
+  button.setAttribute('aria-label', label);
+  button.setAttribute('aria-expanded', String(open));
+}
+
 async function boot() {
   // The inline <head> script already set these before paint; this only syncs
   // the button labels and the meta colour to whatever it decided.
@@ -1820,12 +1955,40 @@ async function boot() {
   $('#empty-connect').onclick = openConnect;
   $('#btn-theme').onclick = () =>
     applyTheme(document.documentElement.dataset.theme === 'light' ? 'dark' : 'light');
-  $('#btn-rail').onclick = () =>
+  $('#btn-rail').onclick = () => {
+    if (isNarrow()) {
+      setRailOpen(!document.documentElement.classList.contains('rail-open'));
+      return;
+    }
     setRailCollapsed(!document.documentElement.classList.contains('rail-collapsed'));
+  };
   $('#modal-close').onclick = () => $('#connect-modal').close();
   $('#connect-modal').addEventListener('click', (event) => {
     if (event.target === $('#connect-modal')) $('#connect-modal').close();
   });
+
+  const phoneModal = $('#phone-modal');
+  if (phoneModal) {
+    $('#phone-close').onclick = () => phoneModal.close();
+    phoneModal.addEventListener('click', (event) => {
+      if (event.target === phoneModal) phoneModal.close();
+    });
+  }
+  const phoneButton = $('#btn-phone');
+  if (phoneButton) phoneButton.onclick = openPhone;
+
+  const scrim = $('#rail-scrim');
+  if (scrim) scrim.onclick = () => setRailOpen(false);
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape') setRailOpen(false);
+  });
+  narrowQuery.addEventListener?.('change', () => setRailOpen(false));
+
+  // File → Use on iPhone or iPad… opens this same window at ?phone=1.
+  if (new URLSearchParams(location.search).get('phone') === '1') {
+    history.replaceState(null, '', '/');
+    openPhone();
+  }
   $('#btn-select-ready').onclick = () => {
     for (const integration of state.integrations) {
       if (integration.online) state.selected.set(integration.id, pickModel(integration, integration.defaultModel));

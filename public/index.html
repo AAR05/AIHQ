@@ -2,9 +2,14 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>AI Command Centre</title>
     <meta name="theme-color" content="#12151a" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="/icons/icon-180.png" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Command Centre" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <script src="/theme.js"></script>
     <link rel="stylesheet" href="/styles.css" />
     <link
@@ -43,8 +48,30 @@
         >
           <span id="theme-glyph" aria-hidden="true">☀</span>
         </button>
+        <button
+          class="icon-btn phone-btn"
+          id="btn-phone"
+          hidden
+          aria-label="Use on iPhone or iPad"
+          title="Use on iPhone or iPad"
+        >
+          <svg
+            viewBox="0 0 24 24"
+            width="15"
+            height="15"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.7"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <rect x="7" y="2.5" width="10" height="19" rx="2.6" />
+            <path d="M10.6 18.4h2.8" />
+          </svg>
+        </button>
         <button class="btn ghost" id="btn-rescan" title="Look for local runtimes and CLIs again">
-          <span class="spin">↻</span> Rescan
+          <span class="spin">↻</span> <span class="btn-label">Rescan</span>
         </button>
         <button class="btn primary" id="btn-connect">Connect agents</button>
       </div>
@@ -64,6 +91,7 @@
         </div>
         <button class="btn new-session" id="btn-new">+ New session</button>
       </aside>
+      <div class="rail-scrim" id="rail-scrim" aria-hidden="true"></div>
 
       <main class="board" id="board">
         <div class="empty" id="empty" hidden>
@@ -128,6 +156,19 @@
           <button class="icon-btn" id="modal-close" aria-label="Close">✕</button>
         </header>
         <div class="modal-body" id="connect-body"></div>
+      </div>
+    </dialog>
+
+    <dialog class="modal" id="phone-modal">
+      <div class="modal-card">
+        <header class="modal-head">
+          <div>
+            <h2>Use on iPhone or iPad</h2>
+            <p class="muted">Same Wi-Fi · no App Store · pairs in seconds</p>
+          </div>
+          <button class="icon-btn" id="phone-close" aria-label="Close">✕</button>
+        </header>
+        <div class="modal-body" id="phone-body"></div>
       </div>
     </dialog>
 

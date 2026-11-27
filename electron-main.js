@@ -300,6 +300,18 @@ function buildMenu() {
           click: () => serverUrl && shell.openExternal(serverUrl),
         },
         {
+          label: 'Use on iPhone or iPad…',
+          click: () => {
+            if (!mainWindow || !serverUrl) return;
+            mainWindow.show();
+            mainWindow.focus();
+            // Opens the pairing panel in the page already loaded, so live panes survive.
+            mainWindow.webContents.executeJavaScript(
+              "document.querySelector('#btn-phone')?.click()",
+            );
+          },
+        },
+        {
           label: 'Open data folder',
           click: () => shell.openPath(dataDir()),
         },
