@@ -1,6 +1,6 @@
 {
   "name": "ai-command-centre",
-  "version": "1.0.6",
+  "version": "1.0.7",
   "private": true,
   "description": "One prompt, every AI agent — a single command centre for Codex, Claude Code, local runtimes and any OpenAI-compatible model.",
   "author": {

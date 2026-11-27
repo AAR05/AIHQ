@@ -1576,6 +1576,12 @@ html.rail-collapsed .rail-toggle .chev {
   display: block;
 }
 
+/* Only ever shown as the phone drawer's backdrop; as a grid child it would
+   claim a cell and push the board onto a second row. */
+.rail-scrim {
+  display: none;
+}
+
 /* ---- desktop pairing dialog ---- */
 
 .pair-lead {
@@ -1743,10 +1749,6 @@ html.rail-collapsed .rail-toggle .chev {
 
   .rail-toggle .chev {
     transform: none !important;
-  }
-
-  .rail-scrim {
-    display: none;
   }
 
   html.rail-open .rail-scrim {
