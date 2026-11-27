@@ -8,14 +8,22 @@ switching, no per-tool setup, no API keys for the tools you already have install
 
 ---
 
-## Download and install (Windows 10/11, 64-bit)
+## Download and install
 
-Grab the latest build from the **[Releases page »](../../releases/latest)**
+Same app everywhere: Windows, macOS and Linux all get the window, the small local
+server and zero-config agent detection. Grab the latest build from the
+**[Releases page »](../../releases/latest)**.
 
-| File | What it is | Use it if… |
+| Platform | File | What it is |
 | --- | --- | --- |
-| `AI-Command-Centre-Setup-<version>.exe` | Installer (~120 MB). Adds Start Menu + desktop shortcuts and **auto-updates itself**. | Normal choice. |
-| `AI-Command-Centre-<version>-portable.exe` | Single file (~110 MB), nothing installed. | You want to try it or keep it on a USB stick. |
+| **Windows 10/11** (x64) | `AI-Command-Centre-Setup-<version>.exe` | Installer, per-user, **auto-updates**. Normal choice. |
+| | `AI-Command-Centre-<version>-portable.exe` | Single file, nothing installed. |
+| **macOS 11+** (Apple silicon + Intel) | `AI-Command-Centre-<version>-arm64.dmg` / `-x64.dmg` | Drag into **Applications**. |
+| | `AI-Command-Centre-<version>-<arch>-mac.zip` | What the auto-updater downloads — install from the `.dmg`. |
+| **Linux** (x64) | `AI-Command-Centre-<version>.AppImage` | `chmod +x` and run, **auto-updates**. |
+| | `AI-Command-Centre-<version>.deb` | Debian/Ubuntu package; install the new file to upgrade. |
+
+### Windows
 
 1. Open the Releases page and click the `.exe` you want.
 2. Run it. If Windows shows **"Windows protected your PC"**, choose **More info → Run anyway**
@@ -24,14 +32,35 @@ Grab the latest build from the **[Releases page »](../../releases/latest)**
    `%LOCALAPPDATA%\Programs\AI Command Centre`.
 4. Launch **AI Command Centre** from the Start Menu or desktop shortcut.
 
+### macOS
+
+1. Open the `.dmg` and drag **AI Command Centre** into **Applications**.
+2. The first time, **right-click the app → Open → Open** (or *System Settings →
+   Privacy & Security → Open Anyway*). The build is ad-hoc signed rather than
+   notarised by Apple, so Gatekeeper asks once — see [Code signing](#code-signing).
+3. Agents are found the same way as on Windows, Homebrew paths included.
+
+### Linux
+
+1. **AppImage:** `chmod +x AI-Command-Centre-<version>.AppImage` and run it. On
+   Ubuntu 22.04+ install `libfuse2` first if nothing happens.
+2. **Debian/Ubuntu:** `sudo apt install ./AI-Command-Centre-<version>.deb`, then
+   launch **AI Command Centre** from your applications menu.
+3. Agents installed with npm, pipx, Homebrew or a distro package are found on
+   `PATH` as usual.
+
 Nothing to configure on first run: the app starts a local server, scans your machine
 for AI tools that are already logged in, and lists them.
 
 ### Uninstall
 
-Windows **Settings → Apps → AI Command Centre → Uninstall**, or the uninstaller in
-`%LOCALAPPDATA%\Programs\AI Command Centre`. Your history and keys live outside the
-install folder and survive uninstalling.
+- **Windows:** Settings → Apps → AI Command Centre → Uninstall, or the uninstaller in
+  `%LOCALAPPDATA%\Programs\AI Command Centre`.
+- **macOS:** drag **AI Command Centre** from Applications to the Trash.
+- **Linux:** `sudo apt remove ai-command-centre`, or delete the AppImage file.
+
+Your history, keys and sessions live outside the app folder and survive
+uninstalling on all three.
 
 ---
 
@@ -82,9 +111,11 @@ board comes back the way you left it.
 
 Everything stays on your machine:
 
-```
-%APPDATA%\AI Command Centre\data\state.json
-```
+| Platform | File |
+| --- | --- |
+| Windows | `%APPDATA%\AI Command Centre\data\state.json` |
+| macOS | `~/Library/Application Support/AI Command Centre/data/state.json` |
+| Linux | `~/.config/AI Command Centre/data/state.json` |
 
 That file holds your integrations (including any keys you typed) and session
 transcripts. **File → Open data folder** opens it. The local server binds to
@@ -101,7 +132,10 @@ The **installed** build updates itself from this repository's GitHub releases:
 - asks before restarting; sessions, history and keys are kept
 
 The **portable** `.exe` cannot replace itself while running, so it never self-updates —
-download the new file from the Releases page.
+download the new file from the Releases page. The Linux **AppImage** updates itself
+the same way. The **macOS** build only self-updates once it is signed with an Apple
+Developer ID ([Code signing](#code-signing)); with the ad-hoc build, download the
+new `.dmg`. The `.deb` has no self-updater, so reinstall the new file to upgrade.
 
 ---
 
@@ -122,10 +156,18 @@ Other commands:
 | --- | --- |
 | `npm start` | Browser only — open http://127.0.0.1:7717 |
 | `npm run dev` | Same, restarting on file changes |
-| `npm run dist` | Builds (and signs) the installer + portable `.exe` into `release/` |
+| `npm run dist` | Builds (and signs) the Windows installer + portable `.exe` into `release/` |
+| `npm run dist:mac` | Builds the macOS `.dmg` + `.zip` (run this on a Mac) |
+| `npm run dist:linux` | Builds the `.AppImage` + `.deb` (run this on Linux) |
 | `npm run stress` | Fault-injection suite against a running instance |
 | `npm run cert:new` | Creates/refreshes the local code-signing certificate |
 | `node scripts/make-icon.mjs` | Regenerates `build/icon.ico` + `build/icon.png` |
+
+`npm run desktop` and `npm start` work identically on all three platforms. The
+packaging commands are platform-bound — Windows installers are signed with the
+certificate on this PC and macOS packages need Apple's tooling — so build each on
+its own OS, or let [the GitHub workflow](#publishing-a-release) do the Mac and Linux
+half for you.
 
 `npm run dist` writes into `release/` (gitignored):
 
@@ -164,6 +206,15 @@ gh release create v1.0.3 --target main \
 That is the whole process. Installed apps read `latest.yml` (version + SHA-512), notice a
 higher version than their own, and download the new `Setup.exe` in the background.
 
+**Step 3 — macOS and Linux build themselves on GitHub.** Creating that tag also
+starts *Actions → “macOS and Linux builds”*: one Mac runner and one Linux runner
+install the project, build the `.dmg`, `.zip`, `.AppImage` and `.deb`, and attach
+them to the same release. There is nothing to type — follow it with `gh run watch`
+or the Actions tab, and the files appear on the Releases page a few minutes later.
+That workflow needs no secrets, so it stays switched on (unlike the Windows one
+below). It can also be started by hand from the Actions tab, giving it the tag of a
+release that already exists.
+
 **Why the automated workflow is switched off.** `.github/workflows/release.yml` would do
 step 2 on its own whenever a `v*` tag is pushed: GitHub's servers clone the repo, build
 and upload. Those servers do not have the signing key (`build/signing/selfsigned.pfx`,
@@ -184,6 +235,23 @@ the "Windows protected your PC" panel can still appear.
 To remove that warning for good, sign with a CA-issued OV/EV code-signing certificate:
 set `CSC_LINK` (path or base64 of the `.pfx`) and `CSC_KEY_PASSWORD`. The build prefers
 them over the local certificate — no code change needed.
+
+### macOS
+
+The Mac builds from the workflow are **ad-hoc signed**: macOS runs them, but
+Gatekeeper asks once at first launch. Removing that prompt needs a paid Apple
+Developer account and notarisation. With one, add these repository secrets and set
+`"notarize": true` in the `build.mac` block of `package.json`:
+
+| Secret | What it is |
+| --- | --- |
+| `CSC_LINK` | base64 of your *Developer ID Application* `.p12` |
+| `CSC_KEY_PASSWORD` | that `.p12`'s password |
+| `APPLE_ID` | your Apple ID email |
+| `APPLE_APP_SPECIFIC_PASSWORD` | an app-specific password from appleid.apple.com |
+| `APPLE_TEAM_ID` | your 10-character team ID |
+
+The same workflow then signs, notarises and staples the app before it is uploaded.
 
 ---
 
@@ -211,7 +279,9 @@ that visitor's own requests.
 
 ## Limits and troubleshooting
 
-- **Windows x64 only.** The builds are not notarised for macOS.
+- **Windows is the build tested by hand.** The macOS (Apple silicon + Intel) and
+  Linux (x64) packages are assembled by GitHub Actions and are not notarised, so
+  both warn the first time the app is opened.
 - **SmartScreen warning** — expected for a self-signed build; see [Code signing](#code-signing).
 - **An agent shows as offline** — the CLI must be installed and logged in (`claude`,
   `codex`, … from a terminal), or the local runtime must be running and serving its API.

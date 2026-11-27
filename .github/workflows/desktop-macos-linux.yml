@@ -1,0 +1,92 @@
+name: macOS and Linux builds
+
+# Windows installers are built and signed on a developer PC (see README →
+# "Publishing a release"). The Mac and Linux packages cannot be produced there,
+# so they are assembled here and attached to the release that already exists.
+# No secrets are needed: these builds are unsigned.
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag to attach the builds to (e.g. v1.0.5)
+        required: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: desktop-macos-linux-${{ github.event.inputs.tag || github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  package:
+    name: ${{ matrix.label }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - label: macOS (Apple silicon + Intel)
+            os: macos-latest
+            platform: mac
+          - label: Linux (x64)
+            os: ubuntu-latest
+            platform: linux
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.inputs.tag || github.ref }}
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - name: Build
+        env:
+          # Unsigned on purpose: there is no Apple certificate in this repo.
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+        run: npx electron-builder --${{ matrix.platform }} --publish never
+
+      - name: Attach the builds to the release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.event.inputs.tag || github.ref_name }}
+        run: |
+          for attempt in $(seq 1 30); do
+            if gh release view "$TAG" > /dev/null 2>&1; then break; fi
+            echo "Waiting for $TAG to appear… ($attempt)"
+            sleep 10
+          done
+
+          files=()
+          while IFS= read -r -d '' file; do files+=("$file"); done < <(find release -maxdepth 1 -type f \
+            \( -name '*.dmg' -o -name '*.zip' -o -name '*.AppImage' -o -name '*.deb' \
+               -o -name 'latest-mac.yml' -o -name 'latest-linux.yml' -o -name '*.blockmap' \) -print0)
+
+          if [ ${#files[@]} -eq 0 ]; then
+            echo "No packages were produced — check the build step above."
+            exit 1
+          fi
+
+          printf 'Uploading:\n%s\n' "${files[*]}"
+          gh release upload "$TAG" "${files[@]}" --clobber
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ${{ matrix.platform }}-packages
+          path: |
+            release/*.dmg
+            release/*.zip
+            release/*.AppImage
+            release/*.deb
+            release/latest-*.yml
+          if-no-files-found: ignore

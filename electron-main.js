@@ -114,6 +114,9 @@ async function startServer() {
   const entry = path.join(ROOT, 'server', 'index.js');
   serverProcess = spawn(process.execPath, [entry], {
     cwd: ROOT,
+    // On macOS and Linux its own process group lets us stop the server and any
+    // agent CLI it started with one signal.
+    detached: process.platform !== 'win32',
     env: {
       ...process.env,
       PORT: String(port),
@@ -148,10 +151,15 @@ function stopServer() {
   const { pid } = serverProcess;
   serverProcess = null;
   try {
-    if (process.platform === 'win32' && pid) {
+    if (!pid) return;
+    if (process.platform === 'win32') {
       spawn('taskkill', ['/pid', String(pid), '/T', '/F'], { windowsHide: true, stdio: 'ignore' });
-    } else if (pid) {
-      process.kill(pid, 'SIGTERM');
+    } else {
+      try {
+        process.kill(-pid, 'SIGTERM');
+      } catch {
+        process.kill(pid, 'SIGTERM');
+      }
     }
   } catch {
     /* already gone */
@@ -410,6 +418,8 @@ if (!app.requestSingleInstanceLock()) {
   });
 
   app.on('window-all-closed', () => {
-    app.quit();
+    // macOS convention: closing the window leaves the app (and its server) in
+    // the dock until the user quits with ⌘Q.
+    if (process.platform !== 'darwin') app.quit();
   });
 }

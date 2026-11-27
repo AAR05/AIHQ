@@ -12,7 +12,9 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const OUT_DIR = path.join(ROOT, 'build');
+// Windows ICO tops out at 256; macOS wants ≥512 for the .icns it derives.
 const SIZES = [16, 24, 32, 48, 64, 128, 256];
+const PNG_SIZE = 1024;
 const SS = 4; // supersamples per axis
 
 const INDIGO = [124, 140, 255];
@@ -39,7 +41,7 @@ function sample(x, y) {
   return [bg[0], bg[1], bg[2], 1];
 }
 
-function render(size) {
+function render(size, samples = SS) {
   const pixels = Buffer.alloc(size * size * 4);
   for (let y = 0; y < size; y += 1) {
     for (let x = 0; x < size; x += 1) {
@@ -47,10 +49,10 @@ function render(size) {
       let g = 0;
       let b = 0;
       let a = 0;
-      for (let sy = 0; sy < SS; sy += 1) {
-        for (let sx = 0; sx < SS; sx += 1) {
-          const px = (x + (sx + 0.5) / SS) / size;
-          const py = (y + (sy + 0.5) / SS) / size;
+      for (let sy = 0; sy < samples; sy += 1) {
+        for (let sx = 0; sx < samples; sx += 1) {
+          const px = (x + (sx + 0.5) / samples) / size;
+          const py = (y + (sy + 0.5) / samples) / size;
           const [cr, cg, cb, ca] = sample(px, py);
           r += cr * ca;
           g += cg * ca;
@@ -64,7 +66,7 @@ function render(size) {
         pixels[index + 1] = Math.round(g / a);
         pixels[index + 2] = Math.round(b / a);
       }
-      pixels[index + 3] = Math.round((a / (SS * SS)) * 255);
+      pixels[index + 3] = Math.round((a / (samples * samples)) * 255);
     }
   }
   return pixels;
@@ -143,5 +145,7 @@ function toIco(images) {
 fs.mkdirSync(OUT_DIR, { recursive: true });
 const images = SIZES.map((size) => ({ size, png: toPng(size, render(size)) }));
 fs.writeFileSync(path.join(OUT_DIR, 'icon.ico'), toIco(images));
-fs.writeFileSync(path.join(OUT_DIR, 'icon.png'), images[images.length - 1].png);
-console.log(`icon.ico (${images.length} sizes) + icon.png written to build/`);
+// The big one is the source electron-builder turns into .icns/.png for macOS
+// and Linux; 2×2 samples are plenty at this size.
+fs.writeFileSync(path.join(OUT_DIR, 'icon.png'), toPng(PNG_SIZE, render(PNG_SIZE, 2)));
+console.log(`icon.ico (${SIZES.length} sizes) + icon.png (${PNG_SIZE}px) written to build/`);
