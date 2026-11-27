@@ -44,6 +44,22 @@ install folder and survive uninstalling.
 3. **Stop** halts the running replies. **New session** clears the panes and keeps your
    agent selection. **Connect agents** opens the platform list if something is missing.
 
+### Arranging the answers
+
+Every selected agent becomes a tile in a grid: two agents sit side by side, three to
+nine fill rows of three, and a narrow window folds to a single column. The grid is
+yours to rearrange:
+
+| To do this | Do that |
+| --- | --- |
+| Swap two agents | Drag the dotted grip in a tile's header onto the other tile |
+| Make a tile wider or taller | Drag its bottom-right corner — it snaps to whole grid cells |
+| Resize without a mouse | Focus the corner and use the arrow keys; `Enter` shrinks the tile back to one cell |
+| Go back to the automatic grid | **Reset layout** in the composer bar |
+
+Order, sizes, theme and the collapsed rail are remembered on this machine, so the
+board comes back the way you left it.
+
 ### How agents connect (no key juggling)
 
 - **Agent CLIs — zero setup.** Claude Code, Codex, Gemini CLI, OpenCode, Cursor Agent,

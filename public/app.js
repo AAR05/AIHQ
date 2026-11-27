@@ -24,6 +24,7 @@ const SEEN_KEY = 'cc.selection.v1';
 const KEYS_KEY = 'cc.keys.v1';
 const THEME_KEY = 'cc.theme.v1';
 const RAIL_KEY = 'cc.rail.v1';
+const LAYOUT_KEY = 'cc.layout.v1';
 let sawHello = false;
 
 /* ------------------------------------------------------------------ */
@@ -437,22 +438,264 @@ function ensurePane(integration) {
   return panes.get(integration.id);
 }
 
+/* ------------------------------------------------------------------ */
+/* tile layout — a real grid the user can rearrange by dragging        */
+/* ------------------------------------------------------------------ */
+
+/** Gap and padding of .panes, used to turn pixels into whole grid cells. */
+const TILE_GAP = 12;
+const TILE_PAD = 14;
+const layout = loadLayout();
+
+function loadLayout() {
+  const blank = { cols: 0, order: [], cells: {} };
+  try {
+    const raw = JSON.parse(localStorage.getItem(LAYOUT_KEY) || 'null');
+    if (!raw || typeof raw !== 'object') return blank;
+    const cells = {};
+    for (const [id, span] of Object.entries(raw.cells || {})) {
+      const c = Number(span?.c);
+      const r = Number(span?.r);
+      if (!Number.isFinite(c) || !Number.isFinite(r)) continue;
+      cells[id] = { c: Math.min(Math.max(Math.round(c), 1), 4), r: Math.min(Math.max(Math.round(r), 1), 6) };
+    }
+    return {
+      cols: [0, 1, 2, 3, 4].includes(Number(raw.cols)) ? Number(raw.cols) : 0,
+      order: Array.isArray(raw.order) ? raw.order.filter((id) => typeof id === 'string') : [],
+      cells,
+    };
+  } catch {
+    return blank;
+  }
+}
+
+function saveLayout() {
+  try {
+    const live = new Set(state.selected.keys());
+    layout.order = layout.order.filter((id) => live.has(id));
+    for (const id of Object.keys(layout.cells)) {
+      if (!live.has(id)) delete layout.cells[id];
+    }
+    localStorage.setItem(LAYOUT_KEY, JSON.stringify(layout));
+  } catch {
+    /* storage disabled — the layout just will not survive a reload */
+  }
+}
+
+/** Columns for n agents: a clean block, never a ragged auto-fit. */
+function autoCols(n) {
+  if (n <= 1) return 1;
+  if (n === 2) return 2;
+  if (n <= 4) return 2;
+  if (n <= 9) return 3;
+  return 4;
+}
+
+/** Selection in the user's own order, then anything newly selected. */
+function orderedIds() {
+  const selected = state.integrations.filter((i) => state.selected.has(i.id)).map((i) => i.id);
+  const known = layout.order.filter((id) => selected.includes(id));
+  return [...known, ...selected.filter((id) => !known.includes(id))];
+}
+
+function spanOf(id) {
+  return layout.cells[id] || { c: 1, r: 1 };
+}
+
+/** How many columns the board width can honestly carry.
+ *  The 820px breakpoint matches the responsive layout in styles.css, which
+ *  stacks the rail on top and pins the board to a single column. */
+function fitCols(available) {
+  if (window.innerWidth <= 820) return 1;
+  if (available < 520) return 1;
+  if (available < 880) return 2;
+  return 4;
+}
+
+function tileCols(count) {
+  const board = $('#panes');
+  const available = board?.clientWidth || window.innerWidth || 1200;
+  const wanted = layout.cols || autoCols(count);
+  return Math.max(1, Math.min(wanted, fitCols(available), count));
+}
+
+/** Re-renders only when the column count actually changes. */
+function refitGrid() {
+  const grid = $('#panes');
+  const count = orderedIds().length;
+  if (!grid || !count) return;
+  if (String(tileCols(count)) === grid.dataset.cols) return;
+  renderPanes();
+}
+
 function renderPanes() {
   const grid = $('#panes');
   grid.textContent = '';
   paneEls.clear();
 
-  const chosen = state.integrations.filter((i) => state.selected.has(i.id));
+  const ids = orderedIds();
+  const chosen = ids.map((id) => integrationById(id)).filter(Boolean);
   $('#empty').hidden = chosen.length > 0;
+
+  const cols = tileCols(chosen.length);
+  grid.dataset.cols = String(cols);
+  grid.style.setProperty('--pane-cols', String(cols));
+
+  const resetButton = $('#btn-reset-layout');
+  if (resetButton) resetButton.hidden = chosen.length < 2;
 
   for (const integration of chosen) {
     const ps = ensurePane(integration);
     const model = state.selected.get(integration.id);
     if (model) ps.model = model;
     const root = buildPane(integration);
+    const span = spanOf(integration.id);
+    root.style.gridColumn = `span ${Math.min(span.c, cols)}`;
+    root.style.gridRow = `span ${Math.min(span.r, 6)}`;
     grid.append(root);
     paintPane(integration.id);
   }
+}
+
+/** Cell size of the current grid, in pixels, for snapping a drag. */
+function gridMetrics(pane, cols) {
+  const grid = $('#panes');
+  const rect = grid.getBoundingClientRect();
+  const paneRect = pane.getBoundingClientRect();
+  const span = spanOf(pane.dataset.id);
+  const usable = rect.width - TILE_PAD * 2 - TILE_GAP * (cols - 1);
+  return {
+    stepW: Math.max(80, usable / cols) + TILE_GAP,
+    stepH: Math.max(80, paneRect.height / Math.max(1, Math.min(span.r, 6))) + TILE_GAP,
+  };
+}
+
+function startPaneResize(event, integration) {
+  if (event.button !== 0) return;
+  const grid = $('#panes');
+  const pane = paneEls.get(integration.id)?.root;
+  if (!grid || !pane) return;
+  event.preventDefault();
+  event.stopPropagation();
+
+  const cols = Number(grid.dataset.cols) || 1;
+  const start = spanOf(integration.id);
+  const { stepW, stepH } = gridMetrics(pane, cols);
+  const x0 = event.clientX;
+  const y0 = event.clientY;
+  let next = { ...start };
+
+  pane.classList.add('resizing');
+  document.documentElement.classList.add('is-resizing');
+
+  const move = (moveEvent) => {
+    const c = start.c + Math.round((moveEvent.clientX - x0) / stepW);
+    const r = start.r + Math.round((moveEvent.clientY - y0) / stepH);
+    next = { c: Math.min(Math.max(c, 1), cols), r: Math.min(Math.max(r, 1), 6) };
+    pane.style.gridColumn = `span ${next.c}`;
+    pane.style.gridRow = `span ${next.r}`;
+  };
+
+  const finish = () => {
+    window.removeEventListener('pointermove', move);
+    window.removeEventListener('pointerup', finish);
+    window.removeEventListener('pointercancel', finish);
+    pane.classList.remove('resizing');
+    document.documentElement.classList.remove('is-resizing');
+    layout.cells[integration.id] = next;
+    saveLayout();
+  };
+
+  window.addEventListener('pointermove', move);
+  window.addEventListener('pointerup', finish);
+  window.addEventListener('pointercancel', finish);
+}
+
+/** Arrow keys snap a tile to the grid; Enter puts it back to a single cell. */
+function nudgeSpan(event, integration) {
+  const grid = $('#panes');
+  const cols = Number(grid?.dataset.cols) || 1;
+  const next = { ...spanOf(integration.id) };
+  if (event.key === 'ArrowRight') next.c = Math.min(next.c + 1, cols);
+  else if (event.key === 'ArrowLeft') next.c = Math.max(next.c - 1, 1);
+  else if (event.key === 'ArrowDown') next.r = Math.min(next.r + 1, 6);
+  else if (event.key === 'ArrowUp') next.r = Math.max(next.r - 1, 1);
+  else if (event.key === 'Enter' || event.key === ' ') {
+    next.c = 1;
+    next.r = 1;
+  } else return;
+
+  event.preventDefault();
+  layout.cells[integration.id] = next;
+  const pane = paneEls.get(integration.id)?.root;
+  if (pane) {
+    pane.style.gridColumn = `span ${next.c}`;
+    pane.style.gridRow = `span ${next.r}`;
+  }
+  saveLayout();
+}
+
+/** Dragging the grip on a pane header swaps it with the tile you drop it on. */
+function startPaneDrag(event, integration) {
+  if (event.button !== 0) return;
+  const grid = $('#panes');
+  const pane = paneEls.get(integration.id)?.root;
+  if (!grid || !pane) return;
+  event.preventDefault();
+
+  const x0 = event.clientX;
+  const y0 = event.clientY;
+  let active = false;
+  let targetId = '';
+
+  const clearTargets = () => {
+    for (const node of grid.querySelectorAll('.pane.drop-target')) node.classList.remove('drop-target');
+  };
+
+  const move = (moveEvent) => {
+    if (!active) {
+      if (Math.hypot(moveEvent.clientX - x0, moveEvent.clientY - y0) < 5) return;
+      active = true;
+      pane.classList.add('lifted');
+      document.documentElement.classList.add('is-dragging');
+    }
+    const hit = document.elementFromPoint(moveEvent.clientX, moveEvent.clientY)?.closest?.('.pane') || null;
+    clearTargets();
+    targetId = hit && hit !== pane ? hit.dataset.id || '' : '';
+    if (targetId) hit.classList.add('drop-target');
+  };
+
+  const finish = () => {
+    window.removeEventListener('pointermove', move);
+    window.removeEventListener('pointerup', finish);
+    window.removeEventListener('pointercancel', finish);
+    clearTargets();
+    pane.classList.remove('lifted');
+    document.documentElement.classList.remove('is-dragging');
+    if (!active || !targetId) return;
+
+    const ids = orderedIds();
+    const from = ids.indexOf(integration.id);
+    const to = ids.indexOf(targetId);
+    if (from < 0 || to < 0 || from === to) return;
+    ids.splice(to, 0, ids.splice(from, 1)[0]);
+    layout.order = ids;
+    saveLayout();
+    renderPanes();
+  };
+
+  window.addEventListener('pointermove', move);
+  window.addEventListener('pointerup', finish);
+  window.addEventListener('pointercancel', finish);
+}
+
+function resetLayout() {
+  layout.cols = 0;
+  layout.cells = {};
+  layout.order = [];
+  saveLayout();
+  renderPanes();
+  toast('Layout reset');
 }
 
 function buildPane(integration) {
@@ -496,13 +739,28 @@ function buildPane(integration) {
     }
   };
 
-  head.append(dot, name, model, meta, stop);
+  const grip = document.createElement('button');
+  grip.type = 'button';
+  grip.className = 'pane-grip';
+  grip.title = 'Drag to move this agent';
+  grip.setAttribute('aria-label', `Move ${integration.name}`);
+  grip.onpointerdown = (event) => startPaneDrag(event, integration);
+
+  head.append(grip, dot, name, model, meta, stop);
 
   const body = document.createElement('div');
   body.className = 'pane-body';
   body.dataset.body = integration.id;
 
-  root.append(head, body);
+  const resizer = document.createElement('button');
+  resizer.type = 'button';
+  resizer.className = 'pane-resize';
+  resizer.title = 'Drag to resize · arrow keys snap to the grid · Enter resets';
+  resizer.setAttribute('aria-label', `Resize ${integration.name}`);
+  resizer.onpointerdown = (event) => startPaneResize(event, integration);
+  resizer.onkeydown = (event) => nudgeSpan(event, integration);
+
+  root.append(head, body, resizer);
   paneEls.set(integration.id, { root, body, meta, dot, model, name, stop });
   return root;
 }
@@ -1581,6 +1839,28 @@ async function boot() {
       })
       .catch((error) => toast(error.message, 'err'));
   };
+
+  const resetButton = $('#btn-reset-layout');
+  if (resetButton) resetButton.onclick = resetLayout;
+
+  // Re-fit the grid whenever the board itself changes width — a window resize,
+  // the rail collapsing, or a zoom change all land here.
+  let fitTimer = 0;
+  const queueRefit = () => {
+    clearTimeout(fitTimer);
+    fitTimer = setTimeout(refitGrid, 140);
+  };
+  const board = $('#board');
+  if (board && typeof ResizeObserver === 'function') {
+    let lastWidth = board.clientWidth;
+    new ResizeObserver(() => {
+      if (Math.abs(board.clientWidth - lastWidth) < 8) return;
+      lastWidth = board.clientWidth;
+      queueRefit();
+    }).observe(board);
+  } else {
+    window.addEventListener('resize', queueRefit);
+  }
 
   const ta = $('#prompt');
   ta.addEventListener('input', () => {

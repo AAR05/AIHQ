@@ -527,8 +527,9 @@ select {
 .panes {
   flex: 1;
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(370px, 1fr));
-  grid-auto-rows: minmax(220px, 1fr);
+  grid-template-columns: repeat(var(--pane-cols, 1), minmax(0, 1fr));
+  grid-auto-rows: minmax(230px, 1fr);
+  grid-auto-flow: row dense;
   gap: 12px;
   padding: 14px;
   overflow: auto;
@@ -537,9 +538,11 @@ select {
 }
 
 .pane {
+  position: relative;
   display: flex;
   flex-direction: column;
   min-height: 0;
+  min-width: 0;
   border: 1px solid var(--line-soft);
   border-radius: var(--radius);
   background: var(--panel);
@@ -556,6 +559,105 @@ select {
 .pane.running {
   border-color: var(--ring);
   box-shadow: 0 0 0 1px var(--ring), var(--glow);
+}
+
+/* ---- tile grips: drag a header to move, drag the corner to resize ---- */
+
+.pane-grip {
+  flex: 0 0 auto;
+  width: 14px;
+  height: 22px;
+  margin: 0 -3px 0 -2px;
+  padding: 0;
+  border: 0;
+  border-radius: 5px;
+  background: radial-gradient(circle, var(--faint) 1.1px, transparent 1.3px) 2px 4px / 5px 5px
+    repeat;
+  opacity: 0.5;
+  cursor: grab;
+  touch-action: none;
+}
+
+.pane-grip:hover,
+.pane-grip:focus-visible {
+  opacity: 1;
+  outline: none;
+  background-color: var(--bg-soft);
+}
+
+.pane-resize {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 0;
+  border-radius: 0 0 var(--radius) 0;
+  background: transparent;
+  cursor: nwse-resize;
+  opacity: 0;
+  transition: opacity 0.14s ease;
+  touch-action: none;
+}
+
+.pane:hover .pane-resize,
+.pane-resize:focus-visible {
+  opacity: 0.8;
+  outline: none;
+}
+
+.pane-resize::before,
+.pane-resize::after {
+  content: '';
+  position: absolute;
+  border-right: 1.5px solid var(--faint);
+  border-bottom: 1.5px solid var(--faint);
+}
+
+.pane-resize::before {
+  right: 4px;
+  bottom: 4px;
+  width: 11px;
+  height: 11px;
+}
+
+.pane-resize::after {
+  right: 9px;
+  bottom: 9px;
+  width: 5px;
+  height: 5px;
+}
+
+.pane.resizing {
+  user-select: none;
+  border-color: var(--accent);
+}
+
+.pane.lifted {
+  opacity: 0.45;
+  pointer-events: none;
+}
+
+.pane.drop-target {
+  outline: 2px dashed var(--accent);
+  outline-offset: -4px;
+}
+
+html.is-dragging body,
+html.is-dragging .pane-grip {
+  cursor: grabbing;
+}
+
+html.is-dragging,
+html.is-resizing {
+  user-select: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pane-resize {
+    transition: none;
+  }
 }
 
 .pane-head {
