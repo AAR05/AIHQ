@@ -635,9 +635,12 @@ function nudgeSpan(event, integration) {
   saveLayout();
 }
 
-/** Dragging the grip on a pane header swaps it with the tile you drop it on. */
+/** Dragging anywhere on a pane header — grip included — swaps it with the tile you drop it on. */
 function startPaneDrag(event, integration) {
   if (event.button !== 0) return;
+  // The whole header is the handle, but controls inside it keep their own clicks.
+  if (event.target?.closest?.('button:not(.pane-grip), a, input, textarea, select, [role="button"]'))
+    return;
   const grid = $('#panes');
   const pane = paneEls.get(integration.id)?.root;
   if (!grid || !pane) return;
@@ -705,6 +708,11 @@ function buildPane(integration) {
 
   const head = document.createElement('header');
   head.className = 'pane-head';
+  head.onpointerdown = (event) => {
+    // The grip starts its own drag; letting it bubble would run two drags at once.
+    if (event.target.closest?.('.pane-grip')) return;
+    startPaneDrag(event, integration);
+  };
 
   const dot = document.createElement('span');
   dot.className = 'dot on';
@@ -742,7 +750,7 @@ function buildPane(integration) {
   const grip = document.createElement('button');
   grip.type = 'button';
   grip.className = 'pane-grip';
-  grip.title = 'Drag to move this agent';
+  grip.title = 'Drag the header to move this agent';
   grip.setAttribute('aria-label', `Move ${integration.name}`);
   grip.onpointerdown = (event) => startPaneDrag(event, integration);
 

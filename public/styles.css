@@ -645,7 +645,8 @@ select {
 }
 
 html.is-dragging body,
-html.is-dragging .pane-grip {
+html.is-dragging .pane-grip,
+html.is-dragging .pane-head {
   cursor: grabbing;
 }
 
@@ -668,6 +669,13 @@ html.is-resizing {
   border-bottom: 1px solid var(--line-soft);
   background: var(--pane-head);
   flex: 0 0 auto;
+  /* the whole header is the drag handle, not just the dotted grip */
+  cursor: grab;
+  touch-action: none;
+}
+
+.pane-head .pane-stop {
+  cursor: pointer;
 }
 
 .pane-name {

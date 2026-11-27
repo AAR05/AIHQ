@@ -52,7 +52,7 @@ yours to rearrange:
 
 | To do this | Do that |
 | --- | --- |
-| Swap two agents | Drag the dotted grip in a tile's header onto the other tile |
+| Swap two agents | Drag anywhere on a tile's header — the dotted grip, the name, the whole bar — onto the other tile |
 | Make a tile wider or taller | Drag its bottom-right corner — it snaps to whole grid cells |
 | Resize without a mouse | Focus the corner and use the arrow keys; `Enter` shrinks the tile back to one cell |
 | Go back to the automatic grid | **Reset layout** in the composer bar |
