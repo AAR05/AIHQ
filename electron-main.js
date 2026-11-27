@@ -1,7 +1,7 @@
 /**
  * Desktop shell.
  *
- * Starts the command-centre server as a child Node process on a free loopback
+ * Starts the command-centre server as a child Node process on a stable loopback
  * port, then opens it in a native window. Closing the window stops the server.
  *
  *   npm run desktop          (development, uses ./node_modules/electron)
@@ -9,6 +9,7 @@
  */
 import { app, BrowserWindow, Menu, dialog, shell } from 'electron';
 import { spawn } from 'node:child_process';
+import fs from 'node:fs';
 import net from 'node:net';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -37,6 +38,59 @@ function findFreePort() {
   });
 }
 
+/*
+ * The page the window loads is http://127.0.0.1:<port>, and the saved layout,
+ * theme, collapsed rail and pasted keys all live in localStorage, which is
+ * scoped to that origin. A random port would therefore hand the app a blank
+ * origin on every launch, so the port is remembered between runs.
+ */
+const DEFAULT_PORT = 7717;
+const PORT_CANDIDATES = [DEFAULT_PORT, 7719, 7720, 7721, 7722, 7723];
+
+function portFile() {
+  return path.join(app.getPath('userData'), 'desktop-port.json');
+}
+
+function savedPort() {
+  try {
+    const raw = JSON.parse(fs.readFileSync(portFile(), 'utf8'));
+    return Number.isInteger(raw?.port) && raw.port > 0 && raw.port < 65536 ? raw.port : null;
+  } catch {
+    return null;
+  }
+}
+
+function rememberPort(port) {
+  try {
+    fs.mkdirSync(path.dirname(portFile()), { recursive: true });
+    fs.writeFileSync(portFile(), JSON.stringify({ port }), 'utf8');
+  } catch {
+    /* not fatal: the next launch just picks a port again */
+  }
+}
+
+function isPortFree(port) {
+  return new Promise((resolve) => {
+    const probe = net.createServer();
+    probe.unref();
+    probe.once('error', () => resolve(false));
+    probe.listen(port, '127.0.0.1', () => probe.close(() => resolve(true)));
+  });
+}
+
+async function choosePort() {
+  const candidates = [...new Set([savedPort(), ...PORT_CANDIDATES].filter(Boolean))];
+  for (const port of candidates) {
+    if (await isPortFree(port)) {
+      rememberPort(port);
+      return port;
+    }
+  }
+  const port = await findFreePort();
+  rememberPort(port);
+  return port;
+}
+
 async function waitForServer(url, timeoutMs = 25_000) {
   const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {
@@ -56,7 +110,7 @@ async function waitForServer(url, timeoutMs = 25_000) {
 }
 
 async function startServer() {
-  const port = await findFreePort();
+  const port = await choosePort();
   const entry = path.join(ROOT, 'server', 'index.js');
   serverProcess = spawn(process.execPath, [entry], {
     cwd: ROOT,

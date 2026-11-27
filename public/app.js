@@ -1106,6 +1106,15 @@ function eventBelongsToView(ev) {
   return !ev.sessionId || !state.session?.id || ev.sessionId === state.session.id;
 }
 
+/**
+ * Agent CLIs stream a trailing "thinking…" status line and never clear it, so a
+ * finished pane would still read as busy in its activity log. Drop it on the
+ * last line once the run is over.
+ */
+function tidyTrace(trace) {
+  return (trace || '').replace(/(?:\s*thinking…\s*)+$/, '').trimEnd();
+}
+
 function handleEvent(ev) {
   switch (ev.type) {
     case 'run:start': {
@@ -1153,6 +1162,7 @@ function handleEvent(ev) {
       const ps = panes.get(id);
       if (!ps) return;
       ps.status = 'done';
+      ps.trace = tidyTrace(ps.trace);
       ps.durationMs = ev.durationMs || Date.now() - ps.startedAt;
       ps.messages.push({ role: 'assistant', text: ev.text || ps.liveText, usage: ev.usage });
       if (ps.messages.length > 40) ps.messages = ps.messages.slice(-40);
@@ -1172,6 +1182,7 @@ function handleEvent(ev) {
       const refs = paneEls.get(id);
       if (ps.liveText.trim()) ps.messages.push({ role: 'assistant', text: ps.liveText });
       if (ev.trace && !ps.trace) ps.trace = ev.trace;
+      ps.trace = tidyTrace(ps.trace);
       ps.status = ev.aborted ? 'done' : 'error';
       ps.durationMs = Date.now() - ps.startedAt;
       ps.error = ev.message || 'Run failed';
