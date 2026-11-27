@@ -37,12 +37,12 @@ install folder and survive uninstalling.
 
 ## Using it
 
-1. **Pick agents.** Click a card to focus one agent. `Ctrl`-click (or `⌘`-click) to add
-   more, so one prompt goes to all of them at once.
-2. **Ask once.** Type a prompt and press Enter. Answers stream into their own panes,
-   side by side.
-3. **Stop** halts the running replies. **Connect agents** opens the platform list if
-   something you want is missing.
+1. **Pick agents.** Click a card to focus one agent. `Ctrl`-click (or `⌘`/`Shift`-click)
+   to add more, so one prompt goes to all of them at once.
+2. **Ask once.** Type a prompt, then press `Ctrl`+`Enter` (`⌘`+`Enter` on macOS) or
+   click **Send**. Answers stream into their own panes, side by side.
+3. **Stop** halts the running replies. **New session** clears the panes and keeps your
+   agent selection. **Connect agents** opens the platform list if something is missing.
 
 ### How agents connect (no key juggling)
 
@@ -53,10 +53,14 @@ install folder and survive uninstalling.
   GPT4All and Text Generation WebUI are probed on their usual ports. Runs on your
   hardware, no key and no cost.
 - **Cloud platforms — one key covers many models.** OpenRouter, OpenAI, Anthropic,
-  Gemini, Groq, DeepSeek, Mistral, Together, xAI, Cerebras, Fireworks, Perplexity and
-  Freebuff, plus *any* OpenAI-compatible endpoint. Keys already in your environment or
-  in a `.env` file are picked up automatically; otherwise paste a key once under
-  **Connect agents** and it is stored locally.
+  Google Gemini, Groq, DeepSeek, Mistral, Together AI, xAI Grok, Cerebras, Fireworks,
+  Perplexity and the Freebuff API, plus *any* OpenAI-compatible endpoint you add with
+  **Connect manually**. Keys already in your environment or in a `.env` file are picked
+  up automatically; otherwise paste a key once under **Connect agents** and it is stored
+  locally.
+- **Something not on the list?** Under **Connect agents** you can add a **Custom CLI**
+  (any agent command on your `PATH`, `{prompt}` marks where the prompt goes) or a custom
+  OpenAI-compatible endpoint with its own base URL and model.
 
 ### Where your data lives
 
