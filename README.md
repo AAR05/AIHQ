@@ -138,25 +138,40 @@ Other commands:
 
 ## Publishing a release
 
-Build the signed artifacts locally and attach them to a GitHub release:
+Everything people download comes from the [Releases page](../../releases). A release is
+a *tag* — a label like `v1.0.3` pinned to one commit — plus the `.exe` files attached to
+it. You never create the tag by hand: `gh release create v1.0.3` makes it for you,
+pointing at `main`.
+
+**Step 1 — bump the version and build, on this PC** (the signing certificate is here):
 
 ```bash
-# bump "version" in package.json first, e.g. 1.0.0 → 1.0.1
-git commit -am "Release 1.0.1"
-npm run dist                          # takes a few minutes, signs both .exe files
-gh release create v1.0.1 --target main \
-  release/AI-Command-Centre-Setup-1.0.1.exe \
-  release/AI-Command-Centre-1.0.1-portable.exe \
-  release/latest.yml \
-  release/AI-Command-Centre-Setup-1.0.1.exe.blockmap
+# change "version" in package.json, e.g. 1.0.2 → 1.0.3
+git commit -am "Release 1.0.3"
+npm run dist          # a few minutes; writes and signs both .exe files into release/
 ```
 
-Installed apps pick that version up from `latest.yml` on their next check.
+**Step 2 — upload it**
 
-`.github/workflows/release.yml` runs the same steps on a `v*` tag, but it is currently
-disabled — `gh workflow enable Release` turns it back on. Keep it off until `CSC_LINK`
-and `CSC_KEY_PASSWORD` exist as repository secrets: an unsigned CI build replaces the
-signed assets of the release it publishes.
+```bash
+gh release create v1.0.3 --target main \
+  release/AI-Command-Centre-Setup-1.0.3.exe \
+  release/AI-Command-Centre-1.0.3-portable.exe \
+  release/latest.yml \
+  release/AI-Command-Centre-Setup-1.0.3.exe.blockmap
+```
+
+That is the whole process. Installed apps read `latest.yml` (version + SHA-512), notice a
+higher version than their own, and download the new `Setup.exe` in the background.
+
+**Why the automated workflow is switched off.** `.github/workflows/release.yml` would do
+step 2 on its own whenever a `v*` tag is pushed: GitHub's servers clone the repo, build
+and upload. Those servers do not have the signing key (`build/signing/selfsigned.pfx`,
+deliberately kept off GitHub), so the build would be unsigned — worse for the SmartScreen
+warning, and it would overwrite the signed files already attached to that release. To use
+it later, add the `.pfx` as the secret `CSC_LINK` and its password as `CSC_KEY_PASSWORD`
+under **Settings → Secrets and variables → Actions**, then run
+`gh workflow enable Release`. Until then, publish from your PC with the two steps above.
 
 ## Code signing
 
