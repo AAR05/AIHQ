@@ -122,19 +122,25 @@ Other commands:
 
 ## Publishing a release
 
-`.github/workflows/release.yml` builds, tests and publishes on a tag:
+Build the signed artifacts locally and attach them to a GitHub release:
 
 ```bash
-# bump "version" in package.json first, e.g. 1.0.0 → 1.1.0
-git commit -am "Release 1.1.0"
-git tag v1.1.0
-git push origin main --tags
+# bump "version" in package.json first, e.g. 1.0.0 → 1.0.1
+git commit -am "Release 1.0.1"
+npm run dist                          # takes a few minutes, signs both .exe files
+gh release create v1.0.1 --target main \
+  release/AI-Command-Centre-Setup-1.0.1.exe \
+  release/AI-Command-Centre-1.0.1-portable.exe \
+  release/latest.yml \
+  release/AI-Command-Centre-Setup-1.0.1.exe.blockmap
 ```
 
-The workflow runs the stress suite, builds with `electron-builder --publish always`
-and uploads the installer, the portable exe and `latest.yml` to a GitHub release.
-Installed apps pick that version up on their next check. Add `CSC_LINK` and
-`CSC_KEY_PASSWORD` as repository secrets to sign the CI build; otherwise it is unsigned.
+Installed apps pick that version up from `latest.yml` on their next check.
+
+`.github/workflows/release.yml` runs the same steps on a `v*` tag, but it is currently
+disabled — `gh workflow enable Release` turns it back on. Keep it off until `CSC_LINK`
+and `CSC_KEY_PASSWORD` exist as repository secrets: an unsigned CI build replaces the
+signed assets of the release it publishes.
 
 ## Code signing
 
