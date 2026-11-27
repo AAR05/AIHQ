@@ -19,6 +19,13 @@ const ROOT = path.dirname(fileURLToPath(import.meta.url));
 // Keep one identity (and one data folder) for dev runs and the packaged app.
 app.setName('AI Command Centre');
 
+/*
+ * Desktop only, by default. The iPhone / iPad companion lives in the repo and
+ * in the server, but a normal desktop launch never opens a network port and
+ * never shows pairing UI: it is opt-in for that run with CC_LAN=1.
+ */
+const PHONE_COMPANION = process.env.CC_LAN === '1';
+
 let serverProcess = null;
 let serverUrl = '';
 let mainWindow = null;
@@ -122,6 +129,8 @@ async function startServer() {
       PORT: String(port),
       // one stable data folder outside the app bundle, so updates keep history
       CC_DATA_DIR: dataDir(),
+      // the phone companion is opt-in, so the window is the whole app
+      CC_LAN: PHONE_COMPANION ? '1' : '0',
       // make the Electron binary behave as a plain Node runtime
       ELECTRON_RUN_AS_NODE: '1',
     },
@@ -299,18 +308,22 @@ function buildMenu() {
           label: 'Open in browser',
           click: () => serverUrl && shell.openExternal(serverUrl),
         },
-        {
-          label: 'Use on iPhone or iPad…',
-          click: () => {
-            if (!mainWindow || !serverUrl) return;
-            mainWindow.show();
-            mainWindow.focus();
-            // Opens the pairing panel in the page already loaded, so live panes survive.
-            mainWindow.webContents.executeJavaScript(
-              "document.querySelector('#btn-phone')?.click()",
-            );
-          },
-        },
+        ...(PHONE_COMPANION
+          ? [
+              {
+                label: 'Use on iPhone or iPad…',
+                click: () => {
+                  if (!mainWindow || !serverUrl) return;
+                  mainWindow.show();
+                  mainWindow.focus();
+                  // Opens the pairing panel in the page already loaded, so live panes survive.
+                  mainWindow.webContents.executeJavaScript(
+                    "document.querySelector('#btn-phone')?.click()",
+                  );
+                },
+              },
+            ]
+          : []),
         {
           label: 'Open data folder',
           click: () => shell.openPath(dataDir()),

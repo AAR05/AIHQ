@@ -1276,7 +1276,7 @@ function renderPhone(info) {
   lead.className = 'pair-lead';
   lead.textContent = info.enabled
     ? 'Open one of these addresses in Safari on your iPhone or iPad, then type the code below. Both devices must be on the same Wi-Fi.'
-    : 'The phone companion is off. Start Command Centre without CC_LAN=0 to turn it back on.';
+    : 'The phone companion is off. Start Command Centre with CC_LAN=1 to turn it back on.';
   body.append(lead);
   if (!info.enabled) return;
 

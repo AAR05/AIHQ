@@ -14,8 +14,9 @@ Same app everywhere: Windows, macOS and Linux all get the window, the small loca
 server and zero-config agent detection. Grab the latest build from the
 **[Releases page »](../../releases/latest)**.
 
-An iPhone or iPad needs no install at all: it pairs with the computer you already
-run and drives the same board from Safari — see
+The desktop app is just the desktop app: it opens its window and nothing else. An
+optional iPhone or iPad companion ships in the source as well. It is off unless you
+start the app with `CC_LAN=1`, so a normal install never opens a network port — see
 [Use it from your iPhone or iPad](#use-it-from-your-iphone-or-ipad).
 
 | Platform | File | What it is |
@@ -26,7 +27,7 @@ run and drives the same board from Safari — see
 | | `AI-Command-Centre-<version>-<arch>-mac.zip` | What the auto-updater downloads — install from the `.dmg`. |
 | **Linux** (x64) | `AI-Command-Centre-<version>.AppImage` | `chmod +x` and run, **auto-updates**. |
 | | `AI-Command-Centre-<version>.deb` | Debian/Ubuntu package; install the new file to upgrade. |
-| **iPhone / iPad** | nothing to download | Companion for the app above: open the address it shows in Safari, pair with a six-digit code. |
+| **iPhone / iPad** | nothing to download | Optional companion, **off by default**: start the app with `CC_LAN=1` to pair a phone. |
 
 ### Windows
 
@@ -100,6 +101,10 @@ The phone does not run the agents — your computer does. The iPhone or iPad bec
 second screen for the same board: pick agents, send one prompt, watch every answer
 stream in, stop a run.
 
+The companion is not part of a normal desktop launch. Start it once for the session
+with `CC_LAN=1 npm start` (PowerShell: `$env:CC_LAN="1"; npm start`) — the window
+then shows the phone button and the pairing panel.
+
 1. Keep **AI Command Centre** open and put both devices on the same Wi-Fi.
 2. On the computer click the **phone button** in the top bar (or **File → Use on
    iPhone or iPad…**). The panel shows an address such as `http://192.168.1.23:8788`
@@ -124,8 +129,8 @@ Things worth knowing:
   secret live in `data/lan.json` — delete that file with the app closed to reset
   pairing completely.
 - The computer must stay awake with the app running.
-- Switch the companion off with `CC_LAN=0`, or move it to another port with
-  `CC_LAN_PORT=9000`.
+- It is off by default. `CC_LAN=1` turns the companion on for that run, and
+  `CC_LAN_PORT=9000` moves it to another port.
 
 ### How agents connect (no key juggling)
 
@@ -160,8 +165,9 @@ transcripts. **File → Open data folder** opens it. The local server binds to
 `127.0.0.1` only and rejects cross-origin writes.
 
 The same folder holds `lan.json`, which contains the paired-device secret and the
-current pairing code. The phone companion listens on the local network but answers
-only devices that have paired, and the server itself stays on `127.0.0.1`.
+current pairing code (only written when the companion is on). The companion listens
+on the local network but answers only devices that have paired, and the server itself
+stays on `127.0.0.1`.
 
 ---
 
