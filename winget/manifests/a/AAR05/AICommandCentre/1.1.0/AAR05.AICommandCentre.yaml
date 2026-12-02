@@ -1,0 +1,6 @@
+# Created by scripts/make-winget.mjs — do not edit by hand.
+PackageIdentifier: AAR05.AICommandCentre
+PackageVersion: 1.1.0
+DefaultLocale: en-US
+ManifestType: version
+ManifestVersion: 1.6.0

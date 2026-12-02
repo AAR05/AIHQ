@@ -1,12 +1,17 @@
 {
   "name": "ai-command-centre",
-  "version": "1.0.8",
+  "version": "1.1.0",
   "private": true,
   "description": "One prompt, every AI agent — a single command centre for Codex, Claude Code, local runtimes and any OpenAI-compatible model.",
   "author": {
     "name": "Aaryan"
   },
   "license": "UNLICENSED",
+  "homepage": "https://github.com/AAR05/AIHQ#readme",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/AAR05/AIHQ.git"
+  },
   "type": "module",
   "main": "electron-main.js",
   "engines": {
@@ -17,6 +22,9 @@
     "dev": "node --watch server/index.js",
     "desktop": "electron .",
     "dist": "node scripts/build.mjs",
+    "dist:store": "node scripts/store-build.mjs",
+    "store:assets": "node scripts/make-store-assets.mjs",
+    "store:shots": "electron scripts/capture-store-shots.cjs",
     "dist:dir": "electron-builder --win --dir",
     "dist:mac": "electron-builder --mac",
     "dist:linux": "electron-builder --linux",
@@ -26,6 +34,7 @@
   "build": {
     "appId": "com.commandcentre.desktop",
     "productName": "AI Command Centre",
+    "copyright": "Copyright © 2026 Aaryan. All rights reserved.",
     "asar": false,
     "publish": [
       {
@@ -47,10 +56,30 @@
     ],
     "win": {
       "icon": "build/icon.ico",
+      "legalTrademarks": "AIHQ",
+      "requestedExecutionLevel": "asInvoker",
       "target": [
         "nsis",
         "portable"
       ]
+    },
+    "appx": {
+      "identityName": "AIHQ.CommandCentre",
+      "applicationId": "AIHQ.CommandCentre",
+      "publisher": "CN=AIHQ, O=AIHQ, C=IN",
+      "publisherDisplayName": "AIHQ",
+      "displayName": "AI Command Centre",
+      "languages": [
+        "en-US"
+      ],
+      "backgroundColor": "#080a0f",
+      "showNameOnTiles": true,
+      "capabilities": [
+        "runFullTrust"
+      ],
+      "minVersion": "10.0.19041.0",
+      "maxVersionTested": "10.0.26100.0",
+      "artifactName": "AI-Command-Centre-${version}-${arch}.appx"
     },
     "mac": {
       "icon": "build/icon.png",
@@ -91,6 +120,12 @@
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
       "shortcutName": "AI Command Centre",
+      "license": "build/eula.txt",
+      "deleteAppDataOnUninstall": false,
+      "runAfterFinish": true,
+      "uninstallDisplayName": "${productName} ${version}",
+      "installerIcon": "build/icon.ico",
+      "uninstallerIcon": "build/icon.ico",
       "artifactName": "AI-Command-Centre-Setup-${version}.${ext}",
       "include": "build/installer.nsh"
     },

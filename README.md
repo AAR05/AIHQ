@@ -23,6 +23,8 @@ start the app with `CC_LAN=1`, so a normal install never opens a network port �
 | --- | --- | --- |
 | **Windows 10/11** (x64) | `AI-Command-Centre-Setup-<version>.exe` | Installer, per-user, **auto-updates**. Normal choice. |
 | | `AI-Command-Centre-<version>-portable.exe` | Single file, nothing installed. |
+| | `winget install AAR05.AICommandCentre` | Same installer from the terminal, once the package is merged into winget. |
+| | `AI-Command-Centre-<version>-x64.appx` | Microsoft Store package — for the Store and for sideloading (see [Microsoft Store](#microsoft-store)). |
 | **macOS 11+** (Apple silicon + Intel) | `AI-Command-Centre-<version>-arm64.dmg` / `-x64.dmg` | Drag into **Applications**. |
 | | `AI-Command-Centre-<version>-<arch>-mac.zip` | What the auto-updater downloads — install from the `.dmg`. |
 | **Linux** (x64) | `AI-Command-Centre-<version>.AppImage` | `chmod +x` and run, **auto-updates**. |
@@ -34,9 +36,11 @@ start the app with `CC_LAN=1`, so a normal install never opens a network port �
 1. Open the Releases page and click the `.exe` you want.
 2. Run it. If Windows shows **"Windows protected your PC"**, choose **More info → Run anyway**
    (the builds are signed with a self-signed certificate — see [Code signing](#code-signing)).
-3. The installer needs no administrator rights and installs per-user to
-   `%LOCALAPPDATA%\Programs\AI Command Centre`.
+3. The installer offers the licence terms, needs no administrator rights and
+   installs per-user to `%LOCALAPPDATA%\Programs\AI Command Centre`.
 4. Launch **AI Command Centre** from the Start Menu or desktop shortcut.
+5. Prefer a terminal? `winget install AAR05.AICommandCentre` does the same once
+   the manifest in `winget/` is merged upstream (see [winget](#winget)).
 
 ### macOS
 
@@ -205,6 +209,8 @@ Other commands:
 | `npm start` | Browser only — open http://127.0.0.1:7717 |
 | `npm run dev` | Same, restarting on file changes |
 | `npm run dist` | Builds (and signs) the Windows installer + portable `.exe` into `release/` |
+| `npm run dist:store` | Builds the signed Microsoft Store `.appx` (tiles included) |
+| `npm run store:assets` | Regenerates the Store tiles in `build/appx/` and the 300 px listing logo |
 | `npm run dist:mac` | Builds the macOS `.dmg` + `.zip` (run this on a Mac) |
 | `npm run dist:linux` | Builds the `.AppImage` + `.deb` (run this on Linux) |
 | `npm run stress` | Fault-injection suite against a running instance |
@@ -272,6 +278,45 @@ it later, add the `.pfx` as the secret `CSC_LINK` and its password as `CSC_KEY_P
 under **Settings → Secrets and variables → Actions**, then run
 `gh workflow enable Release`. Until then, publish from your PC with the two steps above.
 
+## Microsoft Store
+
+The Windows package can be published in the Microsoft Store, and it also
+sideloads on its own. `npm run dist:store` builds it:
+
+```bash
+npm run dist:store      # → release/AI-Command-Centre-<version>-x64.appx
+```
+
+- Tiles, splash and the Store logo are generated from the app icon by
+  `npm run store:assets` — nothing to draw by hand.
+- The identity in `package.json` (`AIHQ.CommandCentre`, `CN=AIHQ`) is a local
+  placeholder. A real submission replaces it with the identity Partner Center
+  reserves for you, through `APPX_IDENTITY_NAME`, `APPX_PUBLISHER` and
+  `APPX_PUBLISHER_DISPLAY_NAME` (see `store/README.md`).
+- To sideload it on a machine, the signing certificate must be trusted there
+  first; the store build is signed with the same certificate as the installers.
+- **Submission checklist, listing copy, screenshots and privacy policy: [store/README.md](store/README.md).**
+
+The Store version has no auto-updater — the Store updates it. The GitHub
+installer keeps using `latest.yml` as before; the two are independent, so a
+machine should have one or the other, not both.
+
+## winget
+
+The manifests in `winget/manifests/a/AAR05/AICommandCentre/<version>/` let Windows
+users run `winget install AAR05.AICommandCentre`. They are generated from the
+built installer, so it is one command per release:
+
+```bash
+# after `npm run dist` and uploading the release assets
+node scripts/make-winget.mjs
+```
+
+That fills in the version, the download URL and the SHA-256 of the `.exe`. To
+publish, copy the folder into a fork of `microsoft/winget-pkgs` at the same path
+and open a pull request; the first one is reviewed by hand, later versions are
+usually merged within a day.
+
 ## Code signing
 
 `npm run dist` signs `AI Command Centre.exe` and the installer with
@@ -338,5 +383,7 @@ that visitor's own requests.
 - **The phone is a remote, not a copy of the app** — it needs the desktop build running
   on the same network; iOS cannot execute the CLIs or local runtimes itself.
 - **Hosted Stop** ends the whole stream for that send, because a hosted send is one request.
-- **License:** this repository is currently `UNLICENSED` (all rights reserved). Add a
-  license file before accepting outside contributions.
+- **License:** the app ships under the terms in `build/eula.txt` (free to use,
+  all rights reserved), and the source stays `UNLICENSED`. Points that need
+  changing: the developer name, the support URL and the privacy policy if this
+  is ever sold or run as a service.

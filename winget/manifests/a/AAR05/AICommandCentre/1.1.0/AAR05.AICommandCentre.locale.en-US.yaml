@@ -1,0 +1,26 @@
+# Created by scripts/make-winget.mjs — do not edit by hand.
+PackageIdentifier: AAR05.AICommandCentre
+PackageVersion: 1.1.0
+PackageLocale: en-US
+Publisher: AIHQ
+PublisherUrl: https://github.com/AAR05
+PublisherSupportUrl: https://github.com/AAR05/AIHQ/issues
+PrivacyUrl: https://github.com/AAR05/AIHQ/blob/main/PRIVACY.md
+Author: Aaryan
+PackageName: AI Command Centre
+PackageUrl: https://github.com/AAR05/AIHQ
+License: Proprietary
+LicenseUrl: https://github.com/AAR05/AIHQ/blob/main/build/eula.txt
+Copyright: Copyright © 2026 Aaryan. All rights reserved.
+ShortDescription: One prompt, every AI agent — see Codex, Claude and any model answer side by side.
+Description: AI Command Centre asks every AI tool you already have the same question and shows the answers side by side, in one window. Pick agents, type once, press Send, and watch each answer stream into its own tile. Agent CLIs (Claude Code, Codex, Gemini CLI and more), local runtimes (LM Studio, Ollama) and cloud platforms (OpenRouter, OpenAI, Anthropic, Google, Groq, …) all connect with no key juggling. Everything — prompts, history, keys — stays on your computer.
+Moniker: ai-command-centre
+Tags:
+  - ai
+  - chat
+  - llm
+  - productivity
+  - developer-tools
+ReleaseNotesUrl: https://github.com/AAR05/AIHQ/releases/tag/v1.1.0
+ManifestType: defaultLocale
+ManifestVersion: 1.6.0

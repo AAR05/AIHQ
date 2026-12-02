@@ -1,0 +1,22 @@
+# Created by scripts/make-winget.mjs — do not edit by hand.
+PackageIdentifier: AAR05.AICommandCentre
+PackageVersion: 1.1.0
+MinimumOSVersion: 10.0.19041.0
+InstallerType: nullsoft
+Scope: user
+InstallModes:
+  - interactive
+  - silent
+  - silentWithProgress
+UpgradeBehavior: install
+ReleaseDate: 2026-12-02
+Installers:
+  - Architecture: x64
+    InstallerUrl: https://github.com/AAR05/AIHQ/releases/download/v1.1.0/AI-Command-Centre-Setup-1.1.0.exe
+    InstallerSha256: 62009006C1DAEC8EE952821FDD02846F1EB497B4795EA62C85022EA9546C2F6F
+    InstallerSwitches:
+      Silent: /S
+      SilentWithProgress: /S
+    ProductCode: AI Command Centre
+ManifestType: installer
+ManifestVersion: 1.6.0
