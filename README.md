@@ -211,6 +211,7 @@ Other commands:
 | `npm run dist` | Builds (and signs) the Windows installer + portable `.exe` into `release/` |
 | `npm run dist:store` | Builds the signed Microsoft Store `.appx` (tiles included) |
 | `npm run store:assets` | Regenerates the Store tiles in `build/appx/` and the 300 px listing logo |
+| `npm run store:shots` | Captures a clean 1440 × 900 Store screenshot from a running instance |
 | `npm run dist:mac` | Builds the macOS `.dmg` + `.zip` (run this on a Mac) |
 | `npm run dist:linux` | Builds the `.AppImage` + `.deb` (run this on Linux) |
 | `npm run stress` | Fault-injection suite against a running instance |

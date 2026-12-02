@@ -90,8 +90,17 @@ llm, ollama, openrouter, prompt
 | Desktop screenshots | `store/assets/screenshot-*.png` | 1366 × 768 or larger, up to 10 |
 | Package tiles | `build/appx/*.png` | Baked into the `.appx` by `npm run dist:store` |
 
-Take fresh screenshots with the board you want to show, at a 1366 × 768 window
-or wider, then drop them in `store/assets/`.
+`screenshot-board.png` is in place, captured offscreen so it shows the app and
+nothing else. To replace it or add more, start the app (`npm start`), show the
+board you want, then:
+
+```bash
+npm run store:shots						# → store/assets/screenshot-board.png
+SHOT_OUT=store/assets/screenshot-connect.png npm run store:shots
+```
+
+That renders a hidden 1440 × 900 window and writes the picture; it never
+captures the desktop or this browser.
 
 ## 5. Age rating and pricing
 
